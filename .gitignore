@@ -1,0 +1,15 @@
+.clock-libs/
+.venv/
+__pycache__/
+*.pyc
+*.log
+.env*
+forecast.json
+touch.html
+touch.new
+touch-test-backup.html
+ClockOffline.html
+ClockLayout.*
+*.jpg
+layout-check.png
+testvoice.wav

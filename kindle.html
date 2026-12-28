@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>梅山日曆電台</title>
+<style>
+*{box-sizing:border-box;-webkit-box-sizing:border-box}body{margin:0;color:#000;background:white;font:20px Arial,sans-serif;text-align:center}#app{width:580px;margin:auto;padding:0 10px}button,select,input{font:inherit;color:#000;background:white;border:1px solid #000;padding:4px 9px;min-height:38px;border-radius:5px}button{cursor:pointer}button:active,.on{background:black;color:white}.bare{border:0;padding:0 4px}table{width:100%;table-layout:fixed;border-collapse:collapse}td,th{padding:0}#head{border-bottom:3px solid;height:50px}#head td:first-child{text-align:left;width:30%}#head td:last-child{text-align:right;width:30%;font-size:13px}#logo{width:100%;font-size:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clock{padding:10px 0;border-bottom:1px solid}#time{white-space:nowrap;font:bold 102px Arial;letter-spacing:-3px}#time b{display:inline-block;position:relative;background:#111;color:white;width:.72em;line-height:1.04em;margin:0 2px;border-radius:7px}#time i{position:absolute;top:50%;left:0;width:100%;border-top:2px solid black}#date{font-weight:bold;line-height:1.6}small{font-size:16px;font-weight:normal}
+@-webkit-keyframes turn{0%{-webkit-transform:scaleY(.3)}100%{-webkit-transform:scaleY(1)}}.flip{-webkit-animation:turn .45s ease-out}
+#cal{border-bottom:3px solid;padding:4px 0}#grid td{height:30px;font-size:23px}#grid th{font-size:17px;height:26px}#grid span{display:inline-block;width:30px;line-height:30px;border-radius:50%}#nav{font-weight:bold;font-size:23px}#nav td:first-child,#nav td:last-child{width:15%}#nav button{width:100%}
+#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#clock.big #time{display:block;font-size:150px}#clock.big td{display:block;width:100%;padding:18px 0}#clock.big #date{font-size:32px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
+</style>
+<div id="app">
+<table id="head"><tr><td><button class="bare" onclick="home()"><span id="battery"></span> 電量未知</button></td><td><button id="logo" class="bare" onclick="settings()">大南五甲邦基師</button></td><td>v.0.2.0<br>免越獄主畫面</td></tr></table>
+<div id="back" style="display:none"><button onclick="home()">‹ 返回首頁</button> <button onclick="settings()">設定</button></div>
+<div id="clock"><table><tr><td style="width:66%" onclick="zoomPage('clock')"><div id="time">--:--</div></td><td id="date" onclick="agenda()"></td></tr></table></div>
+<div id="cal"><table id="nav"><tr><td><button class="bare" onclick="step(-1)">〈</button></td><td><button class="bare" id="ym" onclick="zoomPage('cal')"></button></td><td><button class="bare" onclick="step(1)">〉</button></td></tr></table><div id="grid">載入月曆中…</div></div>
+<div id="music"><table><tr><td style="width:70%;text-align:left" onclick="zoomPage('music')"><small id="state"></small><div id="station"></div></td><td style="text-align:right"><button onclick="stations()">☰ 選台</button></td></tr></table>
+<div id="controls"><button class="bare" onclick="change(-1)">◀◀</button> <button class="on" id="play" onclick="playing=!playing;radio()">▶</button> <button class="bare" onclick="change(1)">▶▶</button> <span id="bars"></span></div>
+<div>音量 <button class="bare" onclick="volume(-5)">−</button><span id="meter"><b id="fill"></b></span><button class="bare" onclick="volume(5)">＋</button><span id="vol"></span></div></div>
+<div id="extra"></div>
+<div id="weather"><table><tr><td style="width:50%;text-align:left"><button id="city" onclick="places()"></button></td><td style="text-align:right"><small>Open-Meteo</small> <button onclick="agenda()">行程</button> <button onclick="settings()">設定</button></td></tr></table>
+<div id="forecast"></div><div id="info"></div></div></div>
+<script>
+var boot=__BOOT__;
+var icons=__ICONS__;
+function icon(k,w,h){return '<img alt="" style="vertical-align:middle" width="'+w+'" height="'+(h||w)+'" src="'+icons[k]+'">'}
+var base=+new Date(),diff=boot.stamp*1000-base,logImages=[],playing=false,view='',last='',lastTime='',rows=['clock','cal','music'],mem={};
+function id(k){return document.getElementById(k)}
+function ping(k){var im=new Image();logImages.push(im);if(logImages.length>12)logImages.shift();im.src='/event/'+k+'?'+(+new Date())}
+function get(k,f){try{return localStorage.getItem('ms'+k)||mem[k]||f}catch(e){return mem[k]||f}}
+function put(k,v){mem[k]=''+v;try{localStorage.setItem('ms'+k,v)}catch(e){id('info').innerHTML='此瀏覽器僅能暫存設定'}}
+function fit(){var w=window.innerWidth||document.documentElement.clientWidth||600,h=window.innerHeight||800;id('app').style.zoom=Math.min(1,w/580,Math.max(.70,h/790))}
+function now(){return new Date(+new Date()+diff+28800000)}
+function pad(n){return (n<10?'0':'')+n}
+function iso(d){return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
+var month=0,city=Number(get('city','0')),idx=Number(get('station','0')),vol=Number(get('vol','55')),days='日一二三四五六';
+function draw(){
+var d=now(),y=d.getUTCFullYear(),m=d.getUTCMonth()+month,a=new Date(Date.UTC(y,m,1)),first=a.getUTCDay(),count=new Date(Date.UTC(y,m+1,0)).getUTCDate(),s='<table><tr>',i,n;
+id('ym').innerHTML=a.getUTCFullYear()+' 年 '+(a.getUTCMonth()+1)+' 月';
+for(i=0;i<7;i++)s+='<th>'+days.charAt(i)+'</th>';
+s+='</tr>';
+for(i=0;i<Math.ceil((count+first)/7)*7;i++){
+ n=i-first+1;if(i%7===0)s+='<tr>';
+ s+='<td>'+(n<1||n>count?'':'<span class="'+(!month&&n===d.getUTCDate()?'on':'')+'">'+n+'</span>')+'</td>';
+ if(i%7===6)s+='</tr>'
+}
+id('grid').innerHTML=s+'</table>'}
+function step(n){month+=n;draw();ping('calendar')}
+function tick(){
+var d=now(),date=iso(d),h=d.getUTCHours(),t=pad(get('hours','24')==='12'?h%12||12:h)+':'+pad(d.getUTCMinutes()),s='',i;
+if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?':':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t}
+if(last!==date){month=0;last=date;draw();weather()}
+if(id('date')._key===date+h+get('hours','24')+get('lunar','1'))return;id('date')._key=date+h+get('hours','24')+get('lunar','1');id('date').innerHTML=(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 週'+days.charAt(d.getUTCDay())+'<br><small>'+(get('hours','24')==='12'?(h<12?'上午 ':'下午 '):'')+(get('lunar','1')==='1'&&boot.lunar[date]?'農曆 '+boot.lunar[date]:'')+'</small>'}
+function display(k){
+view=k;for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=!k||k===rows[i]?'block':'none';r.className=k===rows[i]?'big':''}
+id('extra').style.display=k==='extra'?'block':'none';id('back').style.display=k?'block':'none';window.scrollTo(0,0)}
+function home(){display('');month=0;draw()}
+function zoomPage(k){if(view===k)home();else display(k)}
+function page(s){id('extra').innerHTML=s;display('extra')}
+var names=['Hit FM 聯播網','KISS Radio','中廣音樂網','好事聯播網','ICRT','BBC Radio 3','Classic FM','WQXR','France Musique','ABC Classic','愛樂電台'],regions=['英國','英國','美國','法國','澳洲','台灣'];
+function radio(){
+id('station').innerHTML=names[idx];id('state').innerHTML=(idx<5?'台灣流行':'全球古典 · '+regions[idx-5])+' / '+(playing?'模擬播放（無聲）':'未連接播放器');
+id('play').innerHTML=playing?'Ⅱ':'▶';var s='';for(var i=0;i<17;i++)s+='<i style="height:'+(playing?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';id('bars').innerHTML=s;id('fill').style.width=vol+'%';id('vol').innerHTML=vol+'%'}
+function volume(n){vol=Math.min(100,Math.max(0,vol+n));put('vol',vol);radio()}
+function change(n){idx=(idx+n+names.length)%names.length;put('station',idx);radio()}
+function choose(i){idx=i;change(0);home()}
+function stations(){
+var s='<h2>選擇電台</h2><table><tr><td>台灣流行<br>',i;
+for(i=0;i<names.length;i++){if(i===5)s+='</td><td>全球古典<br>';s+='<button class="'+(i===idx?'on':'')+'" onclick="choose('+i+')">'+(i<5?'':regions[i-5]+' · ')+names[i]+'</button>'}
+page(s+'</td></tr></table><p>僅模擬選台與音量，尚未連接外部播放器。</p>')}
+</script>
+<script>
+function pickCity(i){city=i;put('city',i);weather();home()}
+function places(){
+var s='<h2>預報地區</h2>',i;
+for(i=0;i<boot.places.length;i++){s+='<button style="width:'+(i===0?210:119)+'px" class="'+(city===i?'on':'')+'" onclick="pickCity('+i+')">'+boot.places[i]+'</button>';if(i===2)s+='<br>'}
+page(s+'<p>梅山鄉以梅北村為準，嘉義縣以太保市為準。</p>')}
+function weather(){
+var name=boot.places[city],w=boot.weather[name],s='<table><tr>',i,c,label,r,t,wd;
+id('city').innerHTML=name+' ▾ 三日預報';
+if(!w||w.time[0]!==iso(now())){id('forecast').innerHTML='預報待更新，請稍後重新整理';return}
+for(i=1;i<=3;i++){
+ c=w.weather_code[i];label=c===0?'☀ 晴':c<3?'☁ 多雲':c===3?'☁ 陰':c<=48?'≋ 霧':c<60?'☂ 毛毛雨':c<=67?'☂ 降雨':c<=77?'雪':c<95?'☂ 陣雨':'雷雨';
+ t=w.time[i].split('-');wd=new Date(Date.UTC(+t[0],t[1]-1,+t[2])).getUTCDay();
+ r=w.rain_sum[i]===null||w.showers_sum[i]===null?'—':Math.round((w.rain_sum[i]+w.showers_sum[i])*10)/10;
+ s+='<td>'+t[1]+'/'+t[2]+' 週'+days.charAt(wd)+'<br>'+icon(c===0?'sun':c<=3?'cloud':c<=48?'mist':'rain',23)+label.replace(/^.* /,'')+'<br><strong>'+icon('temp',21)+Math.round(w.temperature_2m_min[i])+'–'+Math.round(w.temperature_2m_max[i])+'°C</strong><br>雨量 '+r+' mm</td>'}
+id('forecast').innerHTML=s+'</tr></table>'}
+function txt(node,s){node.innerHTML='';node.appendChild(document.createTextNode(s))}
+function logo(){
+var font=get('face','kai'),b=id('logo');
+b.style.fontFamily=font==='kai'?'DFKai-SB,KaiTi,serif':'Arial,sans-serif';
+b.style.fontWeight=font==='kai'?'normal':'bold';b.lang=get('lang','zh-TW');txt(b,get('title','大南五甲邦基師'));
+if(get('title','大南五甲邦基師')==='大南五甲邦基師'&&font==='kai'){b.innerHTML=icon('logo',192,36);b.setAttribute('aria-label','大南五甲邦基師');return}
+b.removeAttribute('aria-label');b.style.fontSize='25px';for(var n=24;n>=13&&b.scrollWidth>b.clientWidth;n--)b.style.fontSize=n+'px'}
+function settings(){
+page('<h2>抬頭與顯示設定</h2><p>抬頭 <input id="title" maxlength="14"></p><p>語系 <select id="lang"><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">韓文</option><option value="en">English</option></select> 字型 <select id="face"><option value="kai">楷書</option><option value="hei">正黑</option></select></p><small>字型依裝置支援顯示</small><p>時鐘 <select id="hours"><option>24</option><option>12</option></select> 小時　農曆 <select id="lunar"><option value="1">顯示</option><option value="0">隱藏</option></select></p><button onclick="resetForm()">載入預設</button> <button class="on" onclick="save()">儲存設定</button><p><button onclick="zoomPage(\'clock\')">時鐘</button><button onclick="zoomPage(\'cal\')">月曆</button><button onclick="zoomPage(\'music\')">收音機</button></p>')
+resetForm();var keys=['title','lang','face','hours','lunar'];for(var i=0;i<keys.length;i++){var k=keys[i];id(k).value=get(k,id(k).value)}}
+function resetForm(){id('title').value='大南五甲邦基師';id('lang').value='zh-TW';id('face').value='kai';id('hours').value='24';id('lunar').value='1'}
+function save(){if(!id('title').value)return;var keys=['title','lang','face','hours','lunar'];for(var i=0;i<keys.length;i++)put(keys[i],id(keys[i]).value);home();logo();tick()}
+var offset=0;
+function agenda(n){
+offset=n||0;var d=now();d.setUTCDate(d.getUTCDate()+offset);var k=iso(d);
+page('<h2>我的行程</h2><button onclick="agenda(offset-1)">前一天</button> '+k+' <button onclick="agenda(offset+1)">後一天</button><p><textarea id="note" style="width:94%;font-size:22px;height:165px" maxlength="600"></textarea></p><button onclick="agenda()">今天</button><button class="on" onclick="saveNote()">儲存本日行程</button><p id="msg">僅存本機 · Google 日曆尚未連結</p>');
+id('note').value=get('note'+k,'')}
+function saveNote(){var d=now();d.setUTCDate(d.getUTCDate()+offset);var key='note'+iso(d);put(key,id('note').value);try{id('msg').innerHTML=localStorage.getItem('ms'+key)===id('note').value?'已存於本機':'僅在本頁暫存'}catch(e){id('msg').innerHTML='僅在本頁暫存'}}
+function refresh(){
+var x=new XMLHttpRequest();x.open('GET','/?update='+ (+new Date()),true);x.onreadystatechange=function(){if(x.readyState!==4)return;try{
+var m=x.responseText.match(/var boot=(\{[^\n]+\});/);if(!m)throw Error();
+var fresh=JSON.parse(m[1]);boot=fresh;diff=boot.stamp*1000-(+new Date());tick();weather();id('info').innerHTML=''
+}catch(e){id('info').innerHTML='連線中斷，保留先前資料'}};x.send(null)}
+id("battery").innerHTML=icon("battery",38);fit();window.onresize=fit;logo();tick();radio();ping('ready');setInterval(tick,10000);setInterval(refresh,900000)
+</script></html>

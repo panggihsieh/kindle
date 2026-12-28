@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>大南五甲邦基師 · Kindle Touch 預覽</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dededb;display:grid;place-items:center;min-height:100vh;color:#141414;font:20px Arial,"Microsoft JhengHei",sans-serif}main{background:#fff;width:600px;height:800px;padding:24px 32px;transform-origin:top left}header,nav,section,footer,aside{display:flex;align-items:center;justify-content:space-between}header{font:bold 16px Arial;letter-spacing:3px;border-bottom:3px solid;padding-bottom:12px}time{font:bold 106px/1.28 Arial;letter-spacing:-6px}aside{flex-direction:column;gap:7px}nav{border-top:1px solid;padding:8px 0;font-size:26px}button{background:white;border:0;font:inherit;min-width:50px;height:48px;cursor:pointer;border-radius:8px}button:hover,button:active{background:#ddd}#days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:25px;height:292px;grid-template-rows:35px repeat(var(--rows),1fr);align-items:center}small{font-size:17px}#days b{font-size:18px}i{display:inline-grid;place-items:center;width:46px;height:46px;font-style:normal;border-radius:50%}.black{background:#141414;color:white}.black:hover{background:#444}article{border-top:4px solid;margin-top:12px;padding-top:16px}h2{margin:6px 0;font-size:30px}footer{margin-top:9px;gap:12px}input{flex:1;accent-color:black;height:40px}#play{border-radius:50%;height:68px;width:68px;font-size:27px}svg{vertical-align:middle}#panel{position:absolute;bottom:20px;left:24px;right:24px;background:white;border:3px solid;padding:14px}#panel button{width:100%}
+</style>
+<div id="frame"><main><header><strong lang="ja" style="font-family: ClockKai,DFKai-SB,&quot;Yu Mincho&quot;, &quot;MS Mincho&quot;, serif">大南五甲邦基師</strong><small>v.0.1.10<br>楷書正黑體切換</small></header>
+<section><time></time><aside><strong id="date"></strong><small id="lunar"></small></aside></section>
+<nav><button onclick="move(-1)" aria-label="上個月">❮</button><button onclick="month=now.getMonth();draw()" title="回到本月"><strong id="title"></strong></button><button onclick="move(1)" aria-label="下個月">❯</button></nav>
+<div id="days"></div>
+<article><section><div><small id="state"></small><h2 id="station"></h2></div><button onclick="showStations()">☰ 選台</button></section>
+<section><button onclick="change(-1)" aria-label="上一台">◀◀</button><button class="black" id="play" onclick="playing=!playing;radio()" aria-label="播放或暫停"></button><button onclick="change(1)" aria-label="下一台">▶▶</button><svg width="220" height="48" id="wave"></svg></section>
+<footer>音量<input aria-label="音量" type="range" value="55" oninput="level.value=value+'%'"><output id="level">55%</output></footer></article><div hidden id="panel"></div></main></div>
+<style>
+main time#flip{display:flex;align-items:center;gap:5px;font:bold 108px/1 Arial;letter-spacing:0;cursor:pointer;padding:15px 0}
+main.clock time#flip{font-size:159px;padding-bottom:40px}
+#flip .digit{position:relative;width:.735em;height:1.06em;perspective:5em;background:#111;border-radius:.09em}
+#flip .digit:after{content:"";position:absolute;top:50%;left:0;right:0;height:2px;background:#000;box-shadow:0 1px #ffffff44;z-index:5}
+#flip .half{position:absolute;left:0;width:100%;height:50%;overflow:hidden;background:#202020;color:white;text-align:center;line-height:1.06em;border-radius:.08em .08em 0 0;top:0;transform-origin:bottom}
+#flip .lower{top:50%;background:#111;line-height:0;border-radius:0 0 .08em .08em;transform-origin:top}
+#flip .hold{animation:clearOld .7s step-end forwards}@keyframes clearOld{to{visibility:hidden}}#flip .fall{animation:fold .32s ease-in both}
+#flip .land{animation:unfold .38s .32s ease-out both}
+#flip .dots{font-size:.72em;transform:translateY(-.07em)}
+@keyframes fold{to{transform:rotateX(-90deg);filter:brightness(.45)}}
+@keyframes unfold{from{transform:rotateX(90deg);filter:brightness(.55)}to{transform:rotateX(0)}}
+@media(prefers-reduced-motion:reduce){#flip .hold,#flip .fall,#flip .land{display:none}}
+</style>
+<script>
+function renderFlip(value){
+ const el=clockTime
+ if(!el.id){
+  el.id='flip'
+  el.tabIndex=0
+  el.setAttribute('role','button')
+  el.title='點一下試看翻頁'
+  el.innerHTML='<span class="digit"></span>'.repeat(2)+'<span class="dots">:</span>'+'<span class="digit"></span>'.repeat(2)
+  el.onclick=()=>renderFlip(el.dataset.value)
+  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}}
+ }
+ const previous=el.dataset.value
+ const current=value.padStart(5,'0')
+ const demo=previous===current
+ el.dataset.value=current
+ el.setAttribute('aria-label',current+'，試看翻頁')
+ const half=(n,classes)=>'<span class="half '+classes+'">'+n+'</span>'
+ el.querySelectorAll('.digit').forEach((slot,i)=>{
+  const pos=i+(i>=2?1:0),n=current[pos],old=previous?.[pos]
+  if(!demo&&old===n)return
+  slot.innerHTML=half(n,'')+half(n,'lower')+(old?half(old,'lower hold')+half(old,'fall')+half(n,'lower land'):'')
+ })
+}
+</script>
+<script>
+const pop=['Hit FM 聯播網','KISS Radio','中廣音樂網','好事聯播網','ICRT']
+const classic=['BBC Radio 3','Classic FM','WQXR','France Musique','ABC Classic','愛樂電台']
+const regions=['英國','英國','美國','法國','澳洲','台灣']
+function choose(i){
+ idx=i
+ sessionStorage.setItem('musicStation',names[i])
+ if(mode===4)return jump(3)
+ panel.hidden=true
+ radio()
+}
+function change(n){choose((idx+n+names.length)%names.length)}
+function showStations(){
+ panel.innerHTML='<section><strong>選擇電台</strong><button onclick="mode===4?jump(0):panel.hidden=true">關閉 ×</button></section><div class="columns"></div>'
+ for(const [k,list] of [pop,classic].entries()){
+ const col=document.createElement('div')
+ col.innerHTML='<h3>'+(k?'全球古典':'台灣流行')+'</h3>'
+ list.forEach((name,j)=>{
+ const i=names.indexOf(name),b=document.createElement('button')
+ b.textContent=(k?regions[j]+' · ':'')+name
+ b.className=idx===i?'black':''
+ b.onclick=()=>choose(i)
+ col.append(b)
+ })
+ panel.querySelector('.columns').append(col)
+ }
+ panel.hidden=false
+}
+
+const $=id=>document.getElementById(id), now=new Date(), names=[...pop,...classic];let month=now.getMonth(),idx=0,playing=false
+function fit(){let s=Math.min(innerWidth/600,innerHeight/800,1);document.querySelector('main').style.transform='scale('+s+')';frame.style.cssText='width:'+600*s+'px;height:'+800*s+'px;overflow:clip'}
+onresize=fit;fit()
+const clockTime=document.querySelector("time"),lunar=$("lunar"),dayDate=$("date"),station=$("station"),state=$("state"),play=$("play"),wave=$("wave"),days=$("days"),panel=$("panel"),monthTitle=$("title");function tick(){let d=new Date();const displayTime=localStorage.getItem('時間格式')==='12 小時制'?String(d.getHours()%12||12)+d.toTimeString().slice(2,5):d.toTimeString().slice(0,5);if(clockTime.dataset.value!==displayTime.padStart(5,'0'))renderFlip(displayTime);dayDate.textContent=d.toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'long'});lunar.hidden=localStorage.getItem('農曆日期')==='隱藏';lunar.textContent='農曆 '+d.toLocaleDateString('zh-TW-u-ca-chinese',{month:'long',day:'numeric'});if(d.getDate()!=now.getDate()){month+=d.getMonth()-now.getMonth();now.setTime(+d);draw()}}
+function move(n){month+=n;draw()}
+function draw(){let d=new Date(now.getFullYear(),month,1),start=d.getDay(),count=new Date(now.getFullYear(),month+1,0).getDate();monthTitle.textContent=d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月';days.style.setProperty('--rows',Math.ceil((count+start)/7));days.innerHTML=Array.from('日一二三四五六',x=>'<b>'+x+'</b>').join('')+'<span></span>'.repeat(start);for(let n=1;n<=count;n++)days.innerHTML+='<div><i class="'+(month===now.getMonth()&&n===now.getDate()?'black':'')+'">'+n+'</i></div>'}
+
+function radio(){station.textContent=names[idx];state.textContent=(idx<pop.length?'台灣流行':'全球古典 · '+regions[idx-pop.length])+'　/　'+(playing?'模擬播放中':'已暫停');play.textContent=playing?'Ⅱ':'▶';wave.innerHTML=Array.from({length:44},(_,i)=>{let h=playing?4+40*Math.abs(Math.sin(i*.53)*Math.cos(i*.17+idx)):4;return '<rect x="'+i*5+'" y="'+(24-h/2)+'" width="3" height="'+h+'"/>'}).join('')}
+
+tick();setInterval(tick,1000);draw();radio()
+</script><style>
+body{background:white}header{display:grid;grid-template-columns:1fr auto 1fr;letter-spacing:0;white-space:nowrap}header strong{font-size:21px}header small{font:12px/1.25 Arial,"Microsoft JhengHei",sans-serif;text-align:right;justify-self:end}#panel{position:relative;inset:auto;border:0;padding:0}#panel button{height:83px;border-bottom:1px solid;border-radius:0;text-align:left;font-size:25px}#panel button:last-child{display:none}
+.fullcal #days{height:550px;font-size:34px}.fullcal nav{margin:30px 0;border:0}
+.clock time{font-size:177px;letter-spacing:-10px}.clock section{flex-direction:column;margin-top:145px}.clock aside{font-size:38px;gap:25px}.clock small{font-size:28px}
+.listen article{border:0;margin-top:70px}.listen article section{flex-wrap:wrap}.listen h2{font-size:46px;margin:20px 0}.listen #wave{order:-1;width:100%;height:190px;margin:20px 0 50px}.listen #play{width:100px;height:100px;font-size:42px}.listen footer{margin-top:65px}
+h1{font-size:38px;margin:46px 0 22px}.line{display:flex;align-items:center;justify-content:space-between;font-size:24px;border-bottom:1px solid;height:90px}.line button{border:1px solid;padding:0 15px;font-size:20px}
+</style>
+<script>
+const mode=Number(location.search.slice(1))||0, main=document.querySelector('main'), header=document.querySelector('header'),article=document.querySelector('article'),clockArea=document.querySelector('section'),nav=document.querySelector('nav')
+const jump=n=>location.search='?'+n
+header.style.cursor='pointer';header.onclick=()=>jump(0)
+if(mode)header.title='回首頁'
+if(mode===1){main.className='fullcal';main.replaceChildren(header,nav,days)}
+if(mode===2){main.className='clock';main.replaceChildren(header,clockArea)}
+if(mode===3){main.className='listen';wave.setAttribute('viewBox','0 0 220 48');main.replaceChildren(header,article,panel);playing=true;radio();document.querySelector('article button').onclick=()=>jump(4)}
+
+if(mode===5){main.replaceChildren(header);header.insertAdjacentHTML('afterend','<h1>顯示與播放</h1><div class="line">介面語言<b>繁體中文</b></div>');for(const [k,opts] of Object.entries({'時間格式':['24 小時制','12 小時制'],'農曆日期':['顯示','隱藏'],'預設電台':names,'預設音量':['55%','75%','100%','0%','25%']})){let row=document.createElement('div');row.className='line';row.textContent=k;let b=document.createElement('button');b.textContent=localStorage.getItem(k)||opts[0];b.onclick=()=>{b.textContent=opts[(opts.indexOf(b.textContent)+1)%opts.length];localStorage.setItem(k,b.textContent);if(k==='預設電台')sessionStorage.removeItem('musicStation')};row.append(b);main.append(row)}}
+idx=Math.max(0,names.indexOf(sessionStorage.getItem('musicStation')||localStorage.getItem('預設電台')));radio();if(mode===4){main.replaceChildren(header,panel);showStations()}
+let vol=localStorage.getItem('預設音量')||'55%';document.querySelector('input')?.setAttribute('value',parseInt(vol));if($('level'))level.value=vol
+</script>
+<style>
+main{position:relative;padding-top:17px}
+main:not([class]) time{font-size:86px}
+main:not([class]) nav{padding:0}
+main:not([class]) #days{height:218px;font-size:23px;grid-template-rows:25px repeat(var(--rows),1fr)}
+main:not([class]) i{width:32px;height:32px}
+main:not([class]) article{margin-top:6px;padding-top:7px}
+main:not([class]) h2{margin:0;font-size:27px}
+main:not([class]) footer{margin-top:0}
+main:not([class]) #panel{position:absolute;inset:auto 28px 155px;border:2px solid;padding:10px;z-index:2}
+main:not([class]) #panel button:last-child{display:block;text-align:center;height:54px}
+.fullcal #days{height:455px}.fullcal nav{margin:16px 0}
+.listen article{margin-top:40px}.listen footer{margin-top:35px}
+#strip{position:absolute;bottom:14px;left:32px;right:32px;border-top:3px solid;padding-top:9px}
+#strip section{font-size:17px;margin-bottom:12px}
+#strip a{color:inherit;font-size:14px}
+#forecast{display:flex;justify-content:space-around;text-align:center;min-height:63px}
+#forecast div{flex:1;font-size:18px}#forecast div+div{border-left:1px solid}
+#forecast span,#forecast strong,#forecast b{display:flex;align-items:center;justify-content:center;gap:4px;line-height:22px}
+#forecast b{font-size:21px;gap:0}
+#forecast strong{font-size:19px}
+#strip{bottom:8px;padding-top:5px}
+#strip section{margin-bottom:5px}
+main:not([class]) time#flip{padding:8px 0}
+main:not([class]) article{margin-top:3px;padding-top:4px}
+.fullcal #days{height:440px}
+.listen footer{margin-top:15px}
+</style>
+<script src="weather.js"></script>
+<style>
+main #panel,main:not([class]) #panel{padding:16px;background:white}
+#panel .columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#panel h3{margin:8px 0;padding-bottom:10px;border-bottom:2px solid;font-size:22px}
+#panel .columns button,#panel .columns button:last-child,main:not([class]) #panel .columns button:last-child{display:block;height:54px;text-align:left;font-size:19px;white-space:nowrap;padding:0 5px}
+#panel section button:last-child,main:not([class]) #panel section button:last-child{display:block;width:auto;height:40px;border:none;font-size:18px}
+.listen h2{font-size:40px}
+</style><style>
+@font-face{font-family:ClockKai;src:url("LXGWWenKaiTC-Medium.ttf") format("truetype");font-display:swap}header strong,#headingSample{display:block;width:178px;text-align:center;overflow:hidden;white-space:nowrap}
+#headingSettings{position:absolute;inset:0;margin:auto;width:478px;padding:24px;border:3px solid;z-index:10;color:#111}
+#headingSettings section strong{font-size:26px}
+#headingSettings label[hidden]{display:none}#headingSettings label{display:block;margin:18px 0 8px;font-weight:bold}
+#headingSettings input,#headingSettings select{display:block;width:100%;height:50px;margin-top:6px;border:1px solid;padding:6px;font:22px Arial}
+#headingSettings .sample{display:grid;place-items:center;height:70px;border-block:1px solid;margin:20px 0}
+#headingSettings button{padding:0 16px}
+</style><script src="heading.js"></script></html>
