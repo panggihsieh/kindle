@@ -13,3 +13,4 @@ ClockLayout.*
 *.jpg
 layout-check.png
 testvoice.wav
+dist/

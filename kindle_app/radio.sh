@@ -1,0 +1,393 @@
+#!/bin/sh
+# Plays the radio and the alarms for the clock page.
+#
+# The page stores a command in its localStorage; this reads it with sqlite3 and
+# answers through radio.js:
+#   play,<station>,<volume>,<stamp>    same stamp again: only change the volume
+#   stop | test | birds | insects      stop, or play a local sound once
+#   quiet                              end a ringing alarm; the radio carries on
+# Alarms are stored as "<hourly><sound>,<volume>,<alarm>,<alarm>,<alarm>":
+#   hourly 0 off, 1 from 07:00 to 22:00, 2 all day; sound b birds, i insects;
+#   alarm HHMM, sound, 1 on or 0 off, for example 0630b1.
+# Only stations listed in stations.txt can be played.
+# emergency.sh runs a copy from /tmp so no file stays open on the USB storage.
+
+APP_DIR="${1:-/mnt/us/meishan}"
+DB="${2:-/mnt/us/.active_content_sandbox/meishan/resource/LocalStorage/file__0.localstorage}"
+TMP="/tmp/meishan-radio"
+FIFO="${TMP}/pipe"
+GSTLOG="${TMP}/gst.log"
+PCM="/proc/asound/card0/pcm0p/sub0/status"
+SPEAKER="/sys/devices/system/wm8962_codec_diags_volume/wm8962_codec_diags_volume0/wm8962_codec_diags_volume"
+HEADSET="/sys/devices/system/wm8962_headset/wm8962_headset0/wm8962_headset"
+
+mkdir -p "${TMP}" && cd / || exit 1
+if [ -f "${TMP}/pid" ] && kill -0 "$(cat "${TMP}/pid")" 2>/dev/null ; then
+	exit 0
+fi
+echo $$ > "${TMP}/pid"
+cp "${APP_DIR}/stations.txt" "${TMP}/stations" || exit 1
+cp "${APP_DIR}"/*.mp3 "${TMP}/"
+total="$(grep -c http "${TMP}/stations")"
+
+want="stop" station=0 volume=55 stamp=0          # want: stop, play or ring (a local sound)
+sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current sound
+source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP=""
+
+log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "${APP_DIR}/radio.log" ; }
+
+report()
+{
+	[ "$1,${station},${stamp}" = "${reported}" ] && return
+	echo "radioStatus('$1',${station},${stamp});" > "${APP_DIR}/radio.new" &&
+		mv -f "${APP_DIR}/radio.new" "${APP_DIR}/radio.js" &&
+		reported="$1,${station},${stamp}"
+	log "$1 station=${station} volume=${level}"
+}
+
+# ---- Segmented (HLS) stations ----
+
+# Prints every 188-byte MPEG-TS packet as one line of octal bytes, "z107z100...".
+dump()
+{
+	case "${DUMP}" in
+		*hexdump) ${DUMP} -v -e '188/1 "z%03o" "\n"' ;;
+		*od) ${DUMP} -v -b | awk '{ for (i = 2; i <= NF; i++) { l = l "z" $i; if (++n == 188) { print l; l = ""; n = 0 } } }' ;;
+		# Lists only the bytes that are not zero, with their position.
+		cmp) cmp -l - /dev/zero 2>/dev/null | awk '
+			function put(s) { l = l "z" s; if (++n == 188) { print l; l = ""; n = 0 } }
+			{ while (++at < $1) put("000"); put(sprintf("%03d", $2)) }
+			END { while (n > 0) put("000") }' ;;
+	esac
+}
+
+# Reads MPEG-TS and writes only its AAC audio: awk keeps the audio part of every
+# packet and printf turns it back into bytes. The Kindle has no other tool for this.
+ts_audio()
+{
+	dump | awk '
+		function byte(i, s) {
+			s = substr($0, 4 * i + 2, 3)
+			return substr(s, 1, 1) * 64 + substr(s, 2, 1) * 8 + substr(s, 3, 1)
+		}
+		substr($0, 1, 4) == "z107" {
+			b = byte(1); id = (b % 32) * 256 + byte(2); start = int(b / 64) % 2
+			if (pid != "" && id != pid) next
+			a = int(byte(3) / 16) % 4; at = 4
+			if (a == 0 || a == 2) next
+			if (a == 3) at = 5 + byte(4)
+			if (start) {
+				if (substr($0, 4 * at + 1, 12) != "z000z000z001") next
+				if (pid == "") {
+					b = byte(at + 3)
+					if (b < 192 || b > 223) next
+					pid = id
+				}
+				at += 9 + byte(at + 8)
+			}
+			if (pid != "" && at < 188) print "printf %b \"" substr($0, 4 * at + 1) "\""
+		}' | tr z '\\' | sh
+}
+
+# Picks the first tool that really converts a small sample packet.
+pick_dump()
+{
+	for DUMP in hexdump "busybox hexdump" od "busybox od" cmp ; do
+		size="$({ printf 'G@\001\020\000\000\001\300\000\000\200\000\000' ; printf '%175s' '' | tr ' ' A ; } |
+			ts_audio 2>/dev/null | tr -d -c A | wc -c)"
+		[ "$((size))" -ne 175 ] || return
+	done
+	DUMP=""
+}
+
+# Full address of a playlist entry; the stations also serve these over plain HTTP.
+address()
+{
+	case "$1" in
+		http://*) echo "$1" ;;
+		https://*) echo "http://${1#https://}" ;;
+		*) echo "${list%/*}/$1" ;;
+	esac
+}
+
+# Follows a segmented station and writes its audio as one stream.
+hls_source()
+{
+	set -f
+	list="$1" next="" idle=0
+	while [ "${idle}" -lt 12 ] ; do
+		idle=$((idle + 1))
+		text="$(curl -sL -m 10 "${list}" | tr -d '\r')"
+		entries="$(echo "${text}" | grep -v '^#' | grep .)"
+		case "${text}" in *EXT-X-STREAM-INF*)
+			list="$(address "$(echo "${entries}" | head -n 1)")"
+			continue
+		;; esac
+		number="$(echo "${text}" | sed -n 's/^#EXT-X-MEDIA-SEQUENCE: *//p')"
+		case "${number}" in ''|*[!0-9]*) sleep 2 ; continue ;; esac
+		end=$((number + $(echo "${entries}" | wc -l)))
+		# Start three parts back, also when the station restarts its numbering.
+		if [ -z "${next}" ] || [ "${next}" -gt "${end}" ] ; then
+			next=$((end - 3))
+		fi
+		for entry in ${entries} ; do
+			if [ "${number}" -ge "${next}" ] ; then
+				curl -sL -m 30 "$(address "${entry}")" | ts_audio
+				idle=0 next=$((number + 1))
+			fi
+			number=$((number + 1))
+		done
+		sleep 2
+	done
+}
+
+# ---- Player ----
+
+stop_player()
+{
+	for pid in ${source_pid} ${player_pid} ; do
+		kill -9 "${pid}" 2>/dev/null
+		wait "${pid}" 2>/dev/null
+	done
+	source_pid="" player_pid=""
+}
+
+start_player()
+{
+	stop_player
+	ticks=0 heard=""
+	rm -f "${FIFO}"
+	mkfifo "${FIFO}" 2>/dev/null || mknod "${FIFO}" p
+	if [ "${want}" = "ring" ] ; then
+		cat "${TMP}/${sound}.mp3" > "${FIFO}" 2>/dev/null &
+	else
+		url="$(sed -n "$((station + 1))p" "${TMP}/stations")"
+		case "${url}" in
+			*.m3u8) hls_source "${url}" > "${FIFO}" 2>/dev/null & ;;
+			*) curl -sL --connect-timeout 15 --speed-limit 100 --speed-time 20 "${url}" > "${FIFO}" 2>/dev/null & ;;
+		esac
+	fi
+	source_pid=$!
+	# Without the driver's volume file the player itself has to lower the volume.
+	scale=""
+	[ -w "${SPEAKER}" ] || scale="! volume volume=$((level / 100)).$(printf '%04d' $((level * level % 10000)))"
+	gst-launch-0.10 fdsrc fd=0 ! queue max-size-bytes=524288 max-size-buffers=0 max-size-time=0 \
+		! decodebin ! audioconvert ! audioresample ${scale} ! alsasink \
+		< "${FIFO}" > "${GSTLOG}" 2>&1 &
+	player_pid=$!
+}
+
+# True once sound is really going to the sound card.
+sounding()
+{
+	if [ -f "${PCM}" ] ; then
+		grep -q RUNNING "${PCM}"
+	else
+		[ "${ticks}" -ge 5 ]
+	fi
+}
+
+# Sets the speaker from the page's 0-100: 2 dB per 5%, 0 is silent.
+# amixer changes the number but not the sound: this kernel's driver leaves out the
+# "update now" bit (0x100). The driver's own volume file takes complete values, in
+# hex: headphone left/right, speaker left/right, DAC (ignored).
+# With headphones plugged in the driver has muted the speaker; leave that alone.
+set_speaker()
+{
+	[ -w "${SPEAKER}" ] || return
+	[ "$(cat "${HEADSET}" 2>/dev/null)" != "1" ] || return
+	gain=0
+	[ "$1" -eq 0 ] || gain=$((121 - (100 - $1) * 2 / 5))
+	gain="$(printf '%x' $((256 + gain)))"
+	echo "100 100 ${gain} ${gain} c0" > "${SPEAKER}"
+}
+
+set_volume()
+{
+	level="$1"
+	set_speaker "${level}"
+}
+
+go_idle()
+{
+	stop_player
+	want="stop" resume=""
+	set_speaker 100
+}
+
+play_station()
+{
+	want="play" fails=0 resume=""
+	set_volume "${volume}"
+	report connecting
+	if [ -z "${DUMP}" ] && sed -n "$((station + 1))p" "${TMP}/stations" | grep -q m3u8 ; then
+		go_idle
+		report failed
+		return
+	fi
+	start_player
+}
+
+# ring <file> <volume> <state shown on the page>
+ring()
+{
+	want="ring" sound="$1" ringing="$3" fails=0
+	set_volume "$2"
+	start_player
+}
+
+end_ring()
+{
+	if [ -n "${resume}" ] ; then
+		play_station
+	else
+		go_idle
+		report stopped
+	fi
+}
+
+# ---- Alarms ----
+
+check_alarms()
+{
+	minute="$(date +%H%M)"
+	[ "${minute}" != "${checked}" ] || return
+	checked="${minute}"
+	fresh="$(read_value msalarm)"
+	alarms="${fresh:-${alarms}}"
+	old_ifs="${IFS}" ; IFS=,
+	set -f ; set -- ${alarms} ; set +f
+	IFS="${old_ifs}"
+	case "$2" in ''|*[!0-9]*|0?*|????*) return ;; esac
+	[ "$2" -le 100 ] || return
+	file=""
+	case "$1,${minute}" in
+		2b,??00|1b,0[7-9]00|1b,1?00|1b,2[0-2]00) file="birds-short" ;;
+		2i,??00|1i,0[7-9]00|1i,1?00|1i,2[0-2]00) file="insects-short" ;;
+	esac
+	for alarm in "$3" "$4" "$5" ; do
+		case "${alarm}" in
+			"${minute}b1") file="birds" ;;
+			"${minute}i1") file="insects" ;;
+		esac
+	done
+	[ -n "${file}" ] || return
+	[ "${want}" != "play" ] || resume=1
+	log "alarm ${minute} ${file}"
+	ring "${file}" "$2" alarm
+}
+
+# ---- Commands from the page ----
+
+read_value() { sqlite3 "${DB}" "SELECT value FROM ItemTable WHERE key='$1';" 2>/dev/null ; }
+
+handle()
+{
+	set -f
+	old_ifs="${IFS}" ; IFS=,
+	set -- $1
+	IFS="${old_ifs}"
+	set +f
+	case "$2$3$4" in ''|*[!0-9]*) return ;; esac
+	[ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || return
+	case "$2" in 0?*) return ;; esac
+	case "$3" in 0?*) return ;; esac
+	[ "$2" -lt "${total}" ] && [ "$3" -le 100 ] || return
+	if [ "$1,$2,$4" = "play,${station},${stamp}" ] ; then
+		volume="$3"
+		if [ "${want}" = "ring" ] && [ -n "${resume}" ] ; then
+			return
+		elif [ "${want}" = "play" ] ; then
+			set_volume "${volume}"
+			[ -w "${SPEAKER}" ] || start_player
+			log "volume=${volume} speaker=$(cat "${SPEAKER}" 2>&1)"
+			return
+		fi
+	fi
+	case "$1" in
+		play)
+			station="$2" volume="$3" stamp="$4"
+			play_station ;;
+		stop)
+			station="$2" stamp="$4"
+			go_idle
+			report stopped ;;
+		test|birds|insects)
+			station="$2" stamp="$4" resume=""
+			file="$1-short"
+			[ "$1" != "test" ] || file="test"
+			ring "${file}" "$3" testing
+			report connecting ;;
+		quiet)
+			[ "${want}" != "ring" ] || end_ring ;;
+	esac
+}
+
+# ---- Main loop ----
+
+echo "$(date '+%m-%d %H:%M:%S') ready, ${total} stations" > "${APP_DIR}/radio.log"
+pick_dump
+log "tool for segmented stations: ${DUMP:-none} (openssl: $(command -v openssl), perl: $(command -v perl))"
+# Never start by itself after a restart: skip the stored command and this minute.
+last="$(read_value msradio)"
+alarms="$(read_value msalarm)"
+checked="$(date +%H%M)"
+report stopped
+
+while true ; do
+	sleep 1
+	check_alarms
+
+	if [ -f "${APP_DIR}/index.html" ] ; then
+		command="$(read_value msradio)"
+		if [ -n "${command}" ] && [ "${command}" != "${last}" ] ; then
+			last="${command}"
+			handle "${command}"
+			continue
+		fi
+	elif [ "${want}" = "play" ] ; then
+		# Storage is lent to a computer over USB: the radio stops, alarms still ring.
+		go_idle
+		reported=""
+	fi
+
+	if [ "${want}" = "stop" ] ; then
+		[ -n "${reported}" ] || [ ! -f "${APP_DIR}/index.html" ] || report stopped
+		continue
+	fi
+
+	ticks=$((ticks + 1))
+	if kill -0 "${player_pid}" 2>/dev/null && [ "${ticks}" -lt 40 -o -n "${heard}" ] ; then
+		if sounding ; then
+			if [ -z "${heard}" ] ; then
+				heard=1
+				set_speaker "${level}"
+				log "speaker=$(cat "${SPEAKER}" 2>&1) headset=$(cat "${HEADSET}" 2>&1)"
+			fi
+			[ "${ticks}" -lt 20 ] || fails=0
+			if [ "${want}" = "ring" ] ; then
+				report "${ringing}"
+			else
+				report playing
+			fi
+			[ "${ticks}" -ne 30 ] || log "still playing, load $(cut -d ' ' -f 1-3 /proc/loadavg)"
+		fi
+		continue
+	fi
+
+	if [ "${want}" = "ring" ] && [ -n "${heard}" ] ; then
+		end_ring
+		continue
+	fi
+	fails=$((fails + 1))
+	log "player ended (try ${fails}): $(tail -n 3 "${GSTLOG}" | tr '\n' ' ')"
+	if [ "${fails}" -lt 5 ] ; then
+		[ "${want}" = "ring" ] || { report retry ; sleep 3 ; }
+		start_player
+	elif [ "${want}" = "ring" ] ; then
+		end_ring
+	else
+		go_idle
+		report failed
+	fi
+done

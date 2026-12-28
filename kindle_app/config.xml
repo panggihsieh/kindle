@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<widget id="com.meishan.clock" version="1.0" viewmodes="application" xmlns="http://www.w3.org/ns/widgets" xmlns:kindle="http://kindle.amazon.com/ns/widget-extensions">
+    <name xml:lang="en">MeishanClock</name>
+    <description xml:lang="en">Calendar clock home screen</description>
+    <content src="index.html"/>
+    <kindle:permissions>
+        <kindle:permission name="local-port-access"/>
+    </kindle:permissions>
+    <kindle:chrome>
+        <kindle:asset key="configureSearchBar" value="none"/>
+    </kindle:chrome>
+    <kindle:gestures>
+        <kindle:param name="drag" value="yes"/>
+        <kindle:param name="tap" value="yes"/>
+        <kindle:param name="hold" value="yes"/>
+    </kindle:gestures>
+    <feature name="http://kindle.amazon.com/apis" required="true">
+        <param name="appmgr" value="yes"/>
+        <param name="net" value="yes"/>
+        <param name="gestures" value="yes"/>
+        <param name="messaging" value="yes"/>
+    </feature>
+    <kindle:settings>
+        <kindle:setting name="internetRequired" value="no"/>
+    </kindle:settings>
+</widget>

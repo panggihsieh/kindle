@@ -1,22 +1,23 @@
 # Kindle Touch 日曆電台
 
-**目前進度**　免越獄版 v.0.2.0 已在電腦瀏覽器驗證。Kindle 已成功載入早期測試頁，完整主畫面仍待實機驗收。內建喇叭能播放本機 MP3，網路電台尚未出聲。
+**目前進度**　Kindle Touch 已越獄，開機後自動進入本專案畫面。越獄版 v.0.4.0 有真實電量、29 個網路電台、鳥叫與蟲鳴鬧鐘。實機已聽到喇叭播放測試語音、Classic FM 和中廣流行網（v.0.3.0）。
 
-**下次從這裡開始**　先在 Kindle 重新載入首頁，確認右上角顯示 v.0.2.0，再按月份右箭頭。使用者預計自行處理越獄和 KUAL，目前未回報完成。**先獨立驗證 MPlayer 能讓內建喇叭播放網路電台，確認後才把 GUI 控制接上播放器。**
+**下次從這裡開始**　v.0.4.0 已在電腦測試通過，**實機待確認**：音量鍵是否真的改變音量、分段傳送的 5 個電台、新增的電台、鬧鐘與整點報時。實機紀錄在 `D:\meishan\radio.log`。之後再做 Google 日曆（唯讀）。
 
 ## 開發進度
 
-程式基準為 `main` 的 `9e8dbeb`。兩套介面共用設計，但程式碼分開維護。
+兩套介面共用設計，但程式碼分開維護。越獄版由免越獄版的 `kindle.html` 產生。
 
 | 版本 | 入口與用途 | 已完成 |
 | --- | --- | --- |
-| Kindle v.0.2.0 | [kindle.html](kindle.html) 經 [build_touch.py](build_touch.py) 產生 `touch.html`，由 [touch_server.py](touch_server.py) 提供 | 翻頁鐘、農曆、月曆、放大檢視、抬頭與語系、行程記事、天氣、選台 |
+| Kindle 越獄版 v.0.4.0 | [kindle.html](kindle.html) 經 [build_kindle_app.py](build_kindle_app.py) 產生 `dist/`，複製到 Kindle 執行 | 開機自動啟動、電量、直接更新天氣、電台、音量、鬧鐘 |
+| Kindle 免越獄版 v.0.2.0 | [kindle.html](kindle.html) 經 [build_touch.py](build_touch.py) 產生 `touch.html`，由 [touch_server.py](touch_server.py) 提供 | 翻頁鐘、農曆、月曆、放大檢視、抬頭與語系、行程記事、天氣、選台 |
 | 桌面 v.0.1.10 | [gallery.html](gallery.html) 與 [index.html](index.html) | 六種畫面預覽、抬頭字型設定、電台與天氣介面 |
 
 - 預設抬頭為「大南五甲邦基師」。[clock_icons.py](clock_icons.py) 將預設楷書和氣象圖示轉成圖片，其他抬頭字型依裝置支援而定。
 - [cities.json](cities.json) 預設嘉義縣梅山鄉，另可選全台 22 縣市。預報顯示明天起三天的天氣、高低溫與估計日雨量。電腦每小時嘗試更新資料，Kindle 頁面每 15 分鐘向電腦重新取資料。
-- 行程與偏好存在各瀏覽器的本機儲存空間。變更主機網址或連接埠後，原資料可能不會顯示。Google 日曆同步、實際電量讀取均未完成。
-- 台灣流行 5 台、全球古典 6 台目前只有名稱與分類。播放、切台、音量及波形皆為介面模擬，沒有連到音訊程序。
+- 行程與偏好存在各瀏覽器的本機儲存空間。變更主機網址或連接埠後，原資料可能不會顯示。Google 日曆同步未完成。
+- 免越獄版的電台只是介面模擬，不會出聲。真正播放請用越獄版。
 
 ## Kindle 實機紀錄
 
@@ -31,7 +32,7 @@
 | v.0.2.0 完整主畫面 | 電腦端已測跨年換月、設定、行程頁、選台與地區切換。當時新版紀錄只有 `local`，待確認 Kindle 實機排版、觸控、翻頁殘影及重新載入後的設定。 |
 | 第三方執行環境 | 上次唯讀掃描 USB 可見範圍共 204 個項目，未見 KUAL、MPlayer、USBNetwork 或 extensions。USB 儲存模式看不到完整 Linux 系統，無法據此判定 Root 狀態。 |
 
-本專案未修改原廠韌體。KUAL 能啟動、可使用 Root 終端機、MPlayer 能執行和喇叭有聲音是四項不同的驗證。
+越獄使用 NiLuJe 的 K5 JailBreak，未安裝 KUAL、MPlayer 或 USBNetwork。電腦只能透過 USB 傳檔與讀紀錄，沒有遠端終端機。
 
 ## 啟動與驗收
 
@@ -59,22 +60,36 @@ python touch_server.py
 
 桌面設計預覽另用 `python -m http.server 8764 --bind 127.0.0.1`，在電腦開啟 [六頁總覽](http://127.0.0.1:8764/gallery.html)。這個網址僅供本機使用。
 
-## KUAL 與 MPlayer 整合計畫
+## 越獄版
 
-| 候選 | 目前證據 | 尚待確認 |
-| --- | --- | --- |
-| KUAL 2.7.37，Kindlet 版 `KUAL-KDK-2.0.azw2` | [KUAL 文件](https://github.com/NiLuJe/KUAL_Booklet/blob/master/README.txt)及[相同韌體使用紀錄](https://www.reddit.com/r/kindlejailbreak/comments/1tbheq0) | 本機可否開啟及列出擴充功能 |
-| Novo 的 `mplayer.zip` | [原帖](https://www.mobileread.com/forums/showthread.php?t=170213)及[5.3.7.2 使用者回覆](https://www.mobileread.com/forums/showthread.php?p=3049247) | 回覆只確認選單問題處理後可運作。確切編譯版、5.3.7.3 相容性與串流出聲仍未確認 |
-| Kindle-Alarm-Clock | [audioControl.py](https://github.com/PhilippMundhenk/Kindle-Alarm-Clock/blob/master/mnt/us/alarm/audioControl.py) 使用 MPlayer 與 ALSA | 可參考播放架構。未驗證此韌體，亦未整合到本專案 |
+### 更新到 Kindle
 
-### 依序驗收
+```powershell
+python build_kindle_app.py
+```
 
-- [ ] 使用者確認已完成 KUAL 安裝後，記錄實機版本和啟動畫面。USB 儲存模式只能傳檔，沒有遠端終端機時需由使用者在 Kindle 啟動並確認聲音。
-- [ ] 核對播放器來源、版本、校驗值、授權、相依庫與音訊輸出，先備份會變動的檔案。避免覆蓋既有擴充功能。
-- [ ] 以 MPlayer 低音量播放自製 `ClockTest.mp3`。記錄是否從內建喇叭聽到中文語音，再測停止與音量。
-- [ ] 以同一區網主機的 `/live.mp3` 測試串流。這是重複八次的有限長度語音測試，另有 `/ClockTest.mp3` 與 `/voice.wav` 可供比對。分開記錄伺服器請求、解碼結果及使用者聽感。
-- [ ] 以有權使用的電台測試來源驗證連續播放、切台、斷線恢復及停止。記錄 HTTP／HTTPS、編碼格式與實機結果，逐台驗證後才標為可播放。
-- [ ] **確認實機電台出聲後**，才將播放、停止、切台及音量接到原生播放器。限制為固定電台與允許的操作，避免網頁直接傳入系統指令。介面依播放器回報更新，保留免越獄版作為退回選項。
+1. 接上 USB，把 `dist/emergency.sh` 複製到 Kindle 根目錄，`dist/meishan/` 複製到根目錄的 `meishan/`。
+2. 最後在 `meishan/` 建立名為 `restart` 的空檔案。退出 Kindle 並拔線後，它會自動重新啟動並載入新版。
+3. 刪除根目錄的 `emergency.sh` 並重新啟動，就會回到原廠首頁。
+
+### 組成
+
+| 檔案 | 用途 |
+| --- | --- |
+| [emergency.sh](kindle_app/emergency.sh) | 越獄程式每次開機以 root 執行它。登錄並啟動畫面，開啟背景程式 |
+| [radio.sh](kindle_app/radio.sh) | 播放電台、控制音量、準時響鈴。網頁只能選固定清單內的電台與固定指令 |
+| [battery.sh](kindle_app/battery.sh)、[restart_watch.sh](kindle_app/restart_watch.sh) | 讀取電量、更新後自動重新啟動 |
+| [stations.json](kindle_app/stations.json) | 電台清單：台灣 6 台、古典 12 台、New Age 8 台、大陸科技與財經 3 台 |
+| [make_sounds.py](kindle_app/make_sounds.py) | 以程式合成鳥叫與蟲鳴，不使用錄音。重新產生才需要 numpy 與 ffmpeg |
+
+### 實機得知的限制
+
+- 系統內建 `gst-launch-0.10` 能解 MP3 與 AAC，但不能自己連網，所以由 `curl` 抓取後交給它播放。
+- `curl` 無法驗證目前的 HTTPS 憑證，電台一律使用 HTTP 網址。
+- 內建工具是 BusyBox 1.17.1，沒有 `hexdump`，也不支援 `head -c` 與 `grep -E`。分段傳送的電台（HLS）改用 `od` 或 `cmp` 取出聲音。
+- 用 `amixer` 改喇叭音量只會改數字，聲音不變。[核心驅動](https://github.com/katadelos/linux-2.6.31-lab126/blob/master/sound/soc/codecs/wm8962.c)需要另外的更新位元，因此改寫 `/sys` 下的 `wm8962_codec_diags_volume`。
+
+電台依 [Radio Browser](https://www.radio-browser.info/) 的收聽次數與可用性挑選，並非公認排名。每台都在電腦上以相同方式播放 10 秒以上並確認有聲音。電台網址可能隨時變更。
 
 ## 資料與素材
 
