@@ -46,7 +46,7 @@ function tick(){
 var d=now(),date=iso(d),h=d.getUTCHours(),t=pad(get('hours','24')==='12'?h%12||12:h)+':'+pad(d.getUTCMinutes()),s='',i;
 if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?':':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t}
 if(last!==date){month=0;last=date;draw();weather()}
-if(id('date')._key===date+h+get('hours','24')+get('lunar','1'))return;id('date')._key=date+h+get('hours','24')+get('lunar','1');id('date').innerHTML=(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 週'+days.charAt(d.getUTCDay())+'<br><small>'+(get('hours','24')==='12'?(h<12?'上午 ':'下午 '):'')+(get('lunar','1')==='1'&&boot.lunar[date]?'農曆 '+boot.lunar[date]:'')+'</small>'}
+if(id('date')._key===date+h+get('hours','24')+get('lunar','1'))return;id('date')._key=date+h+get('hours','24')+get('lunar','1');id('date').innerHTML=(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 週'+days.charAt(d.getUTCDay())+'<br><small>'+(get('hours','24')==='12'?(h<12?'上午 ':'下午 '):'')+(get('lunar','1')==='1'&&boot.lunar[date]?boot.lunar[date].replace(/^(閏?)(冬月|十一月)/,'$1十一月(冬月)').replace(/^(閏?)(臘月|十二月)/,'$1十二月(臘月)'):'')+'</small>'}
 function display(k){
 view=k;for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=!k||k===rows[i]?'block':'none';r.className=k===rows[i]?'big':''}
 id('extra').style.display=k==='extra'?'block':'none';id('back').style.display=k?'block':'none';window.scrollTo(0,0)}
