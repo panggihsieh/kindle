@@ -34,3 +34,36 @@ end_ring
 [ "$state:$level:$running" = connecting:15:yes ]
 """
         subprocess.run([bash, '-c', script], check=True)
+
+    def test_failed_streams_do_not_block_commands(self):
+        source = Path(__file__).with_name('kindle_app').joinpath('radio.sh').read_text(encoding='utf8')
+        loop = source[source.index('ticks=$((ticks + 1))'):]
+        script = r"""
+set -eu
+GSTLOG=/dev/null station=17 want=play ticks=0 silent=0 fails=0 reconnect=0
+player_pid=123 source_pid=456 heard="" state=connecting
+url='https://jt.ximalaya.com/episode.m4a?channel=rss'
+report() { state=$1; }
+go_idle() { want=stop; }
+stop_player() { player_pid=""; source_pid=""; }
+log() { :; }
+sounding() { return 1; }
+kill() { [ "$2" = 456 ] || [ "$mode" = silent ]; }
+wait() { exit 31; }
+start_player() { [ "$mode" = live ] || exit 32; }
+case "$mode" in
+    stalled) heard=1 reconnect=1 ;;
+    live) url=http://example.invalid/live reconnect=1 ;;
+esac
+while [ "$want" = play ] && [ "$ticks" -lt 16 ]; do
+""" + loop + r"""
+[ "$state" = failed ]
+case "$mode" in
+    silent) [ "$ticks" = 15 ] ;;
+    live) [ "$ticks" = 3 ] ;;
+    *) [ "$ticks" = 1 ] ;;
+esac
+"""
+        for mode in ('failed', 'silent', 'stalled', 'live'):
+            with self.subTest(mode=mode):
+                subprocess.run([bash, '-c', 'mode=' + mode + '\n' + script], check=True, timeout=8)

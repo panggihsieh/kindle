@@ -391,7 +391,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.4.7')
+    html = swap(html, 'v.0.2.0', 'v.0.4.8')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;

@@ -155,7 +155,7 @@ stop_player()
 start_player()
 {
 	stop_player
-	ticks=0 heard=""
+	ticks=0 heard="" silent=0
 	rm -f "${FIFO}"
 	mkfifo "${FIFO}" 2>/dev/null || mknod "${FIFO}" p
 	if [ "${want}" = "ring" ] ; then
@@ -164,7 +164,7 @@ start_player()
 		url="$(sed -n "$((station + 1))p" "${TMP}/stations")"
 		case "${url}" in
 			*.m3u8) hls_source "${url}" > "${FIFO}" 2>/dev/null & ;;
-			*) curl -sL --connect-timeout 15 --speed-limit 100 --speed-time 20 "${url}" > "${FIFO}" 2>/dev/null & ;;
+			*) curl -fsSL --connect-timeout 8 --speed-limit 100 --speed-time 12 "${url}" > "${FIFO}" 2>/dev/null & ;;
 		esac
 	fi
 	source_pid=$!
@@ -217,7 +217,7 @@ go_idle()
 
 play_station()
 {
-	want="play" fails=0 resume=""
+	want="play" fails=0 resume="" reconnect=0
 	# A zero hardware gain can leave the codec silent after restoring volume.
 	if [ "${volume}" -eq 0 ]; then
 		stop_player
@@ -433,8 +433,9 @@ while true ; do
 	# Keep polling commands and alarms while muted, without retrying the stream.
 	[ "${want}" != play ] || [ "${level}" -ne 0 ] || continue
 	ticks=$((ticks + 1))
-	if kill -0 "${player_pid}" 2>/dev/null && [ "${ticks}" -lt 40 -o -n "${heard}" ] ; then
+	if kill -0 "${player_pid}" 2>/dev/null ; then
 		if sounding ; then
+			silent=0
 			if [ -z "${heard}" ] ; then
 				heard=1
 				set_speaker "${level}"
@@ -444,11 +445,16 @@ while true ; do
 			if [ "${want}" = "ring" ] ; then
 				report "${ringing}"
 			else
+				reconnect=1
 				report playing
 			fi
 			[ "${ticks}" -ne 30 ] || log "still playing, load $(cut -d ' ' -f 1-3 /proc/loadavg)"
+			continue
 		fi
-		continue
+		silent=$((silent + 1))
+		[ "${silent}" -ge 15 ] || continue
+		log "audio timeout station=${station}"
+		stop_player
 	fi
 
 	if [ "${want}" = "ring" ] && [ -n "${heard}" ] ; then
@@ -459,7 +465,9 @@ while true ; do
 	if [ "${want}" = play ] && [ -n "${heard}" ]; then
 		case "${url}" in
 			https://jt.ximalaya.com/*.m4a\?*)
-				if wait "${player_pid}" && wait "${source_pid}"; then
+				# Never wait on a downloader still blocked after decoder exit.
+				if [ -n "${player_pid}" ] && ! kill -0 "${source_pid}" 2>/dev/null &&
+				   wait "${player_pid}" && wait "${source_pid}"; then
 					player_pid="" source_pid=""
 					go_idle
 					report stopped
@@ -469,13 +477,19 @@ while true ; do
 	fi
 	fails=$((fails + 1))
 	log "player ended (try ${fails}): $(tail -n 3 "${GSTLOG}" | tr '\n' ' ')"
-	if [ "${fails}" -lt 5 ] ; then
-		[ "${want}" = "ring" ] || { report retry ; sleep 3 ; }
+	# Only reconnect a live stream that actually played. Keep polling for commands.
+	if [ "${want}" = play ]; then
+		case "${url}" in https://jt.ximalaya.com/*.m4a\?*) reconnect=0 ;; esac
+		if [ "${reconnect}" = 0 ] || [ "${fails}" -ge 3 ]; then
+			go_idle
+			report failed
+			continue
+		fi
+		report retry
 		start_player
-	elif [ "${want}" = "ring" ] ; then
-		end_ring
+	elif [ "${fails}" -lt 5 ] ; then
+		start_player
 	else
-		go_idle
-		report failed
+		end_ring
 	fi
 done
