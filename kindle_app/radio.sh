@@ -329,6 +329,58 @@ echo "$(date '+%m-%d %H:%M:%S') ready, ${total} stations" > "${APP_DIR}/radio.lo
 pick_dump
 log "tool for segmented stations: ${DUMP:-none} (openssl: $(command -v openssl), perl: $(command -v perl))"
 # Never start by itself after a restart: skip the stored command and this minute.
+wifi_status()
+{
+	# Wireless Extensions reports either signed dBm or an unsigned byte.
+	bars="$(awk 'NR>2 && $1 !~ /^lo:/ {
+		db=int($4); if(db>127) db-=256
+		print (db==0 && int($3)==0 ? 0 : db>=0 || db < -110 ? -1 : db>=-55 ? 3 : db>=-70 ? 2 : 1)
+		exit
+	}' /proc/net/wireless 2>/dev/null)"
+	echo "wifiStatus(${bars:--1},$(date +%s));" > "${APP_DIR}/wifi.js.new" &&
+		mv "${APP_DIR}/wifi.js.new" "${APP_DIR}/wifi.js"
+}
+
+# Arm only after observing Settings, never on the fallback Home screen.
+wifi_return=off
+open_wifi()
+{
+    wifi_return=off
+	# Use the registered system settings app. Credentials stay in Kindle OS.
+	settings="$(sqlite3 /var/local/appreg.db "SELECT handlerId FROM properties WHERE handlerId IN ('com.lab126.booklet.settings','com.lab126.settings') LIMIT 1;")"
+	lipc-set-prop com.lab126.appmgrd start "app://${settings:-com.lab126.booklet.home}" || return
+    wifi_return=opening
+    wifi_ticks=10
+}
+
+check_wifi_return()
+{
+    [ "$wifi_return" != off ] || return
+    if [ ! -f "$APP_DIR/index.html" ]; then
+        wifi_return=off
+        return
+    fi
+    if [ "$wifi_return" = opening ]; then
+        wifi_ticks=$((wifi_ticks - 1))
+        if [ "$wifi_ticks" -lt 0 ]; then wifi_return=off; return; fi
+    fi
+    case "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" in
+        com.lab126.booklet.settings|com.lab126.settings)
+            wifi_return=settings ;;
+        com.lab126.booklet.home|com.lab126.home)
+            [ "$wifi_return" = settings ] || return
+            wifi_return=off
+            [ "$(lipc-get-prop com.lab126.powerd state 2>/dev/null)" = active ] || return
+            lipc-set-prop com.lab126.appmgrd start app://com.meishan.clock ;;
+        com.meishan.clock)
+            [ "$wifi_return" = opening ] || wifi_return=off ;;
+        '') return ;;
+        *) wifi_return=off ;;
+    esac
+}
+
+wifi_last="$(read_value mswifi)"
+wifi_wait=0
 last="$(read_value msradio)"
 alarms="$(read_value msalarm)"
 checked="$(date +%H%M)"
@@ -337,8 +389,19 @@ report stopped
 while true ; do
 	sleep 1
 	check_alarms
+	check_wifi_return
 
 	if [ -f "${APP_DIR}/index.html" ] ; then
+		if [ "$wifi_wait" -le 0 ]; then
+			wifi_status
+			wifi_wait=30
+		fi
+		wifi_wait=$((wifi_wait - 1))
+		wifi_request="$(read_value mswifi)"
+		if [ -n "$wifi_request" ] && [ "$wifi_request" != "$wifi_last" ]; then
+			wifi_last="$wifi_request"
+			open_wifi
+		fi
 		command="$(read_value msradio)"
 		if [ -n "${command}" ] && [ "${command}" != "${last}" ] ; then
 			last="${command}"

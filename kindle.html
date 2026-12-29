@@ -4,13 +4,18 @@
 @-webkit-keyframes turn{0%{-webkit-transform:scaleY(.3)}100%{-webkit-transform:scaleY(1)}}.flip{-webkit-animation:turn .45s ease-out}
 #cal{border-bottom:3px solid;padding:4px 0}#grid td{height:30px;font-size:23px}#grid th{font-size:17px;height:26px}#grid span{display:inline-block;width:30px;line-height:30px;border-radius:50%}#nav{font-weight:bold;font-size:23px}#nav td:first-child,#nav td:last-child{width:15%}#nav button{width:100%}
 #music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#clock.big #time{display:block;font-size:150px}#clock.big td{display:block;width:100%;padding:18px 0}#clock.big #date{font-size:32px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
+#clock #date{font-size:21px;line-height:1.25;white-space:nowrap}
+#clock #date span{font-size:.68em;vertical-align:middle}
+#clock #date b{display:block;font-size:42px;line-height:1.1;margin-top:3px}
+#clock.big #date{font-size:38px}
+#clock.big #date b{font-size:72px}
 </style>
 <div id="app">
 <table id="head"><tr><td><button class="bare" onclick="home()"><span id="battery"></span> 電量未知</button></td><td><button id="logo" class="bare" onclick="settings()">大南五甲邦基師</button></td><td>v.0.2.0<br>免越獄主畫面</td></tr></table>
 <div id="back" style="display:none"><button onclick="home()">‹ 返回首頁</button> <button onclick="settings()">設定</button></div>
 <div id="clock"><table><tr><td style="width:66%" onclick="zoomPage('clock')"><div id="time">--:--</div></td><td id="date" onclick="agenda()"></td></tr></table></div>
 <div id="cal"><table id="nav"><tr><td><button class="bare" onclick="step(-1)">〈</button></td><td><button class="bare" id="ym" onclick="zoomPage('cal')"></button></td><td><button class="bare" onclick="step(1)">〉</button></td></tr></table><div id="grid">載入月曆中…</div></div>
-<div id="music"><table><tr><td style="width:70%;text-align:left" onclick="zoomPage('music')"><small id="state"></small><div id="station"></div></td><td style="text-align:right"><button onclick="stations()">☰ 選台</button></td></tr></table>
+<div id="music"><table><tr><td style="width:70%;text-align:left"><small id="state" onclick="zoomPage('music')"></small><div id="station" onclick="stations()"></div></td><td style="text-align:right"><button onclick="stations()">☰ 選台</button></td></tr></table>
 <div id="controls"><button class="bare" onclick="change(-1)">◀◀</button> <button class="on" id="play" onclick="playing=!playing;radio()">▶</button> <button class="bare" onclick="change(1)">▶▶</button> <span id="bars"></span></div>
 <div>音量 <button class="bare" onclick="volume(-5)">−</button><span id="meter"><b id="fill"></b></span><button class="bare" onclick="volume(5)">＋</button><span id="vol"></span></div></div>
 <div id="extra"></div>
@@ -46,7 +51,13 @@ function tick(){
 var d=now(),date=iso(d),h=d.getUTCHours(),t=pad(get('hours','24')==='12'?h%12||12:h)+':'+pad(d.getUTCMinutes()),s='',i;
 if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?':':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t}
 if(last!==date){month=0;last=date;draw();weather()}
-if(id('date')._key===date+h+get('hours','24')+get('lunar','1'))return;id('date')._key=date+h+get('hours','24')+get('lunar','1');id('date').innerHTML=(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 週'+days.charAt(d.getUTCDay())+'<br><small>'+(get('hours','24')==='12'?(h<12?'上午 ':'下午 '):'')+(get('lunar','1')==='1'&&boot.lunar[date]?boot.lunar[date].replace(/^(閏?)(冬月|十一月)/,'$1十一月(冬月)').replace(/^(閏?)(臘月|十二月)/,'$1十二月(臘月)'):'')+'</small>'}
+var dateKey=date+get('lunar','1');
+if(id('date')._key===dateKey)return;
+id('date')._key=dateKey;
+var lunar=get('lunar','1')==='1'&&boot.lunar[date],parts=lunar&&lunar.match(/^(.+月)([0-9]+日)$/);
+var lunarMonth=parts&&parts[1].replace(/^(閏?)(冬月|十一月)$/,'$1十一月(冬月)').replace(/^(閏?)(臘月|十二月)$/,'$1十二月(臘月)');
+id('date').innerHTML=parts?'<span style="position:relative;left:-12px;font-size:inherit;vertical-align:baseline"><span>農曆</span> '+lunarMonth+'</span><b>'+parts[2]+'</b>':''}
+
 function display(k){
 view=k;for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=!k||k===rows[i]?'block':'none';r.className=k===rows[i]?'big':''}
 id('extra').style.display=k==='extra'?'block':'none';id('back').style.display=k?'block':'none';window.scrollTo(0,0)}

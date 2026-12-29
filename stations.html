@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>電台管理 · Kindle 日曆電台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:white;color:#171717;font:16px/1.5 Arial,"Microsoft JhengHei",sans-serif}
+main{max-width:680px;margin:auto;padding:18px clamp(16px,4vw,30px) 36px}
+header,.row,.actions,nav,summary{display:flex;align-items:center;gap:12px}
+header,.row,summary{justify-content:space-between}
+header{padding-bottom:12px;border-bottom:3px solid}
+header svg{vertical-align:middle;margin-right:9px}
+h1{font-size:24px;letter-spacing:1px;margin:0}
+a{color:inherit;text-underline-offset:4px}
+input,button{font:inherit;color:inherit;background:white;border:1px solid #888;border-radius:7px;min-height:44px}
+input{display:block;width:100%;padding:9px 11px;margin-top:6px;min-width:0;font-weight:400}
+input:focus,button:focus-visible,summary:focus-visible{outline:2px solid black;outline-offset:2px}
+input[type=url]{font-family:Consolas,monospace;font-size:15px}
+button,summary{cursor:pointer}
+button{padding:7px 15px;font-weight:bold;border-color:#222}
+button:hover{background:#eee}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:#151515;color:white;flex:1}
+.primary:hover{background:#333}
+.text{font-size:14px;min-height:36px;border:none;text-decoration:underline;text-underline-offset:4px;padding:4px}
+form{padding:16px 0}
+label{display:block;font-weight:bold}
+label span,small,p{font-size:14px;color:#565656;font-weight:400}
+p{margin:6px 0;overflow-wrap:anywhere}
+.fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:15px 0 18px}
+.fields label{min-width:0}
+.actions{gap:10px;flex-wrap:wrap}
+#message{font-weight:bold;color:#164f32}
+#message.error{color:#a62518}
+audio{width:100%;height:44px;margin-top:10px}
+nav{border-bottom:1px solid #aaa;gap:16px}
+nav button{border:0;border-radius:0;color:#636363;padding:8px 5px;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{border-color:black;color:black}
+.testing{padding:12px 0;border-top:1px solid #bbb}
+.testing p{margin:0}
+#test{flex:none;font-size:15px}
+#result{font-weight:600;color:#171717}
+#healthMessage{color:#8c3416}
+summary .label{display:grid;gap:2px;min-width:0}
+.status{font-size:13px;font-weight:500;color:#44625a}
+.unknown{color:#75530d}
+.issue{color:#a22918}
+.problem{border-left:3px solid #aa391f;padding-left:10px}
+.report{margin-top:10px}
+.report select{font:inherit;min-height:38px;padding:3px 8px;color:inherit;background:white;border:1px solid #777;border-radius:6px}
+.history{font-size:14px;line-height:1.7;color:#4b5050;padding-left:21px;margin:6px 0}
+.history li{overflow-wrap:anywhere}
+@media(max-width:480px){nav{gap:2px;justify-content:space-between}nav button{padding:6px 2px;font-size:14px}}
+details{border-bottom:1px solid #d1d1d1;padding:8px 0}
+summary{min-height:44px;list-style:none;overflow-wrap:anywhere}
+summary::after{content:'＋';font-size:20px}
+details[open] summary::after{content:'−'}
+summary small{margin-left:auto;flex-shrink:0;text-align:right}
+details p{font:14px/1.5 Consolas,monospace;user-select:all}
+details button{font-size:14px;min-height:38px;margin:6px 0}
+dialog{width:min(400px,90vw);border:2px solid;border-radius:10px;padding:20px}
+dialog::backdrop{background:#0006}
+dialog p{font-size:16px;margin-bottom:16px}
+@media(max-width:480px){.fields{grid-template-columns:1fr 1fr}.fields label:first-child{grid-column:1/-1}button{padding:6px 10px}summary small{max-width:40%}}
+</style>
+<main>
+<header>
+<h1><svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10 24 2"/><rect x="2" y="10" width="26" height="17" rx="3"/><circle cx="10" cy="18.5" r="5"/><path d="M18 16h7m-7 5h4"/></svg>電台管理</h1>
+<div class="actions"><a href="maintenance.html" target="_top">維護中心</a><a href="index.html">主畫面</a></div>
+</header>
+<form id="editor">
+<div class="row"><label for="url">串流網址 URL</label><button type="button" class="text" id="example">▶ 播放中文語音範例</button></div>
+<input type="url" id="url" name="url" required placeholder="http://電台主機/live.mp3" maxlength="2048" autocomplete="off" spellcheck="false" aria-describedby="tip">
+<div class="row"><p id="tip">請貼上公開的 MP3 或 AAC 串流網址。Kindle 優先使用 HTTP。</p>
+<button type="button" class="text" id="fill" style="white-space:nowrap" hidden>帶入 WFMT 範例</button></div>
+<div class="fields">
+<label>電台名稱 <span>選填</span><input name="name" maxlength="40" placeholder="預設使用主機名稱"></label>
+<label>分類<input name="group" list="groups" maxlength="16" placeholder="自訂"></label>
+<datalist id="groups"></datalist>
+<label>地區<input name="region" maxlength="12" placeholder="選填"></label>
+</div>
+<div class="actions">
+<button type="button" id="listen">▶ 試播</button>
+<button class="primary" id="add" disabled>＋ 加入待驗證</button>
+<button class="text" type="reset">清空</button>
+</div>
+<audio id="player" controls hidden preload="none"></audio>
+<p role="status" id="sound"></p>
+<p role="status" id="message"></p>
+</form>
+<section class="testing row">
+<div aria-live="polite">
+<p id="result">測試正式與待驗證電台</p>
+<p id="checkedAt">只檢查連線和格式，實際聲音請用試播確認。</p>
+<p id="healthMessage"></p>
+</div>
+<button type="button" id="test" disabled>測試電台</button>
+</section>
+<nav aria-label="電台清單"><button id="pending" aria-pressed="true">待驗證</button><button id="live" aria-pressed="false">正式電台</button><button id="problems" aria-pressed="false">問題電台</button></nav>
+<p id="instruction"></p>
+<div id="list"></div>
+</main>
+<dialog id="confirmStation">
+<strong>確認加入正式電台</strong>
+<p id="confirmText"></p>
+<div class="actions"><button id="cancel">取消</button><button id="approve" class="primary">已聽到聲音，加入正式清單</button></div>
+</dialog>
+<dialog id="confirmRemove">
+<strong>移除問題電台</strong>
+<p id="removeText"></p>
+<div class="actions"><button id="keep">取消</button><button id="remove" class="primary">確認移除</button></div>
+</dialog>
+<script>
+const byId=id=>document.getElementById(id)
+const editor=byId('editor'),url=byId('url'),player=byId('player'),sample=new URL('ClockTest.mp3',location.href).href
+let catalog,view='pending',selected,busy=false,failedSource
+function message(text,error=false){
+  byId('message').textContent=text
+  byId('message').className=error?'error':''
+}
+function update(){
+  byId('test').disabled=!catalog||busy
+  const existing=catalog?.live.find(item=>item.url===url.value)
+  byId('add').disabled=!catalog||busy||url.value===sample||Boolean(existing)
+  byId('tip').textContent=existing?existing.name+' 已在正式清單。按「試播」可在電腦測試此網址。':
+    url.value===sample?'本機語音範例，僅供試播。換成電台網址即可新增。':
+    /^https:/i.test(url.value)?'此 Kindle 可能無法驗證 HTTPS 憑證，請先確認裝置能播放。':
+    '請貼上公開的 MP3 或 AAC 串流網址。Kindle 優先使用 HTTP。'
+}
+function stop(){
+  player.pause()
+  player.removeAttribute('src')
+  player.load()
+  player.hidden=true
+  byId('sound').textContent=''
+}
+function play(source){
+  const address=new URL(source)
+  if(!['http:','https:'].includes(address.protocol)||address.username||address.password){
+    message('請填入不含帳號密碼的 HTTP 或 HTTPS 網址。',true)
+    return
+  }
+  message('')
+  player.src=address.href
+  player.hidden=false
+  byId('sound').textContent='連線中…'
+  player.play().catch(err=>{
+    if(err.name!=='AbortError')byId('sound').textContent='無法播放，請檢查網址、網路或音訊格式。'
+  })
+}
+player.onplaying=()=>byId('sound').textContent=player.src===sample?'正在播放本機中文語音範例':'正在試播，請確認是否聽到聲音。'
+player.onpause=()=>{if(!player.hidden&&!player.ended)byId('sound').textContent='已暫停'}
+player.onended=()=>byId('sound').textContent='播放完畢'
+player.onerror=()=>{
+  if(player.hidden||player.error?.code===1)return
+  byId('sound').textContent='瀏覽器無法播放此來源，請檢查串流格式。'
+  const station=catalog&&[...catalog.live,...catalog.pending].find(item=>item.url===player.src)
+  if(station){
+    if(busy)failedSource=station.url
+    else request({action:'playback',url:station.url,reason:'瀏覽器播放錯誤'})
+  }
+}
+editor.onreset=()=>{stop();message('');queueMicrotask(update)}
+url.oninput=()=>{stop();message('');update()}
+byId('example').onclick=()=>{
+  if(!url.value)url.value=sample
+  update()
+  play(sample)
+}
+byId('fill').onclick=()=>{
+  stop()
+  message('')
+  url.value=catalog.live.find(item=>item.name==='WFMT').url
+  update()
+}
+byId('listen').onclick=()=>{if(url.reportValidity())play(url.value)}
+function element(tag,text){
+  const el=document.createElement(tag)
+  el.textContent=text
+  return el
+}
+const timeText=s=>s.slice(0,16).replace('T',' ')
+function healthDetails(row,item,h){
+  const report=document.createElement('div')
+  report.className='report actions'
+  const reason=document.createElement('select')
+  reason.setAttribute('aria-label','播放問題')
+  for(const value of ['無法播放','沒有聲音','播放中斷'])reason.append(element('option',value))
+  const flag=element('button','記錄問題')
+  flag.onclick=()=>request({action:'playback',url:item.url,reason:reason.value})
+  report.append(reason,flag)
+  if(h?.problem){
+    const resolve=element('button','已恢復')
+    resolve.onclick=()=>request({action:'resolve',url:item.url})
+    const remove=element('button','移除電台')
+    remove.className='issue'
+    remove.onclick=()=>{
+      selected=item
+      const live=catalog.live.includes(item)
+      byId('removeText').textContent='確定從'+(live?'正式':'待驗證')+'清單移除「'+item.name+'」？會保留本機測試紀錄。'+(live?'實機需另行建置與上傳。':'')
+      byId('confirmRemove').showModal()
+    }
+    report.append(resolve,remove)
+  }
+  row.append(report)
+  if(!h)return
+  row.append(element('small','連線測試 '+h.checks+' 次 · 累計失敗 '+h.failures+' 次 · 連續失敗 '+h.streak+' 次'))
+  const log=element('ul','')
+  log.className='history'
+  for(const e of h.events){
+    const elapsed=e.ms===undefined?'':' · '+e.ms+' ms'
+    log.append(element('li',timeText(e.time)+'　'+e.reason+elapsed))
+  }
+  row.append(log)
+}
+function render(){
+  const list=byId('list')
+  list.replaceChildren()
+  byId('fill').hidden=!catalog.live.some(item=>item.name==='WFMT')
+  const health=catalog.health||{}
+  const all=[...catalog.live,...catalog.pending]
+  const problems=all.filter(item=>health[item.url]?.problem)
+  const lists={...catalog,problems}
+  const checked=Object.values(health).map(h=>h.last).filter(Boolean)
+  const total=state=>checked.filter(e=>e.state===state).length
+  if(checked.length){
+    byId('result').textContent='有音訊格式 '+total('ok')+' · 待試播 '+total('unknown')+' · 連線異常 '+total('fail')
+    byId('checkedAt').textContent=timeText(checked.map(e=>e.time).sort().pop())+' 更新 · 只檢查連線與格式'
+  }
+  for(const [key,title] of [['pending','待驗證'],['live','正式電台'],['problems','問題電台']]){
+    byId(key).textContent=title+'（'+lists[key].length+'）'
+    byId(key).setAttribute('aria-pressed',view===key)
+  }
+  byId('groups').replaceChildren(...Array.from(new Set([...catalog.live,...catalog.pending].map(x=>x.group)),g=>element('option',g)))
+  byId('instruction').textContent={
+    pending:'桌面及 Kindle 均可選播，標示「待驗證」。確認有聲音後再加入正式清單。',
+    live:'正式清單會用於桌面選台和下次 Kindle 建置。',
+    problems:'展開可查看原因與紀錄。播放問題需手動確認恢復，系統不會自動刪台。'
+  }[view]
+  if(!lists[view].length)list.append(element('p',view==='problems'?'目前沒有待處理的問題。':'目前沒有電台。'))
+  for(const item of lists[view]){
+    const row=document.createElement('details'),title=document.createElement('summary')
+    const h=health[item.url],label=element('span','')
+    label.className='label'
+    label.append(element('strong',item.name))
+    if(h){
+      const e=h.playback||h.events[0]
+      const status=element('span',e.reason+(e.ms===undefined?'':' · '+e.ms+' ms'))
+      status.className='status '+(h.problem?'issue':e.state)
+      label.append(status)
+      if(h.problem)row.className='problem'
+    }
+    title.append(label,element('small',[view==='problems'?(catalog.live.includes(item)?'正式':'待驗證'):'',item.group,item.region].filter(Boolean).join(' · ')))
+    const actions=document.createElement('div')
+    actions.className='actions'
+    const listen=element('button','▶ 試播網址')
+    listen.onclick=()=>{
+      play(item.url)
+      player.scrollIntoView({block:'center'})
+    }
+    actions.append(listen)
+    if(view==='pending'&&!h?.problem){
+      const publish=element('button','確認實播')
+      publish.onclick=()=>{
+        selected=item
+        byId('confirmText').textContent='你已實際聽到「'+item.name+'」的聲音嗎？確認後會更新正式選單，Kindle 需另行建置與安裝。'
+        byId('confirmStation').showModal()
+      }
+      actions.append(publish)
+    }
+    row.append(title,element('p',item.url),actions)
+    healthDetails(row,item,h)
+    list.append(row)
+  }
+}
+async function request(data){
+  if(busy)return
+  busy=true
+  update()
+  const isCheck=data&&['test','playback','resolve','remove'].includes(data.action)
+  const feedback=byId('healthMessage')
+  feedback.textContent=''
+  if(data?.action==='test'){
+    byId('test').textContent='測試中…'
+    feedback.textContent='正在檢查 '+(catalog.pending.length+catalog.live.length)+' 個電台…'
+  }
+  try{
+    const res=await fetch('api/stations',data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'})
+    const result=await res.json()
+    if(!res.ok){if(isCheck)feedback.textContent=result.error;else message(result.error,true);return}
+    catalog=result
+    if(isCheck){
+      feedback.textContent={test:'',playback:'已記錄播放問題。',resolve:'已標記恢復，保留歷史紀錄。',remove:'已從本機清單移除。'}[data.action]
+    }else if(data){
+      editor.reset()
+      view=data.action==='add'?'pending':'live'
+      message(view==='pending'?'已加入待驗證，尚未列入正式選台。':'已更新正式電台，尚未寫入 Kindle。')
+    }
+    render()
+  }catch{
+    feedback.textContent='無法連線至管理服務，請檢查本機後台。'
+  }finally{
+    busy=false
+    byId('test').textContent='測試電台'
+    update()
+    if(failedSource){
+      const source=failedSource
+      failedSource=null
+      request({action:'playback',url:source,reason:'瀏覽器播放錯誤'})
+    }
+  }
+}
+editor.onsubmit=e=>{
+  e.preventDefault()
+  request({action:'add',...Object.fromEntries(new FormData(editor))})
+}
+byId('approve').onclick=()=>{
+  byId('confirmStation').close()
+  request({action:'approve',url:selected.url,heard:true})
+  byId('message').scrollIntoView({block:'center'})
+}
+byId('cancel').onclick=()=>byId('confirmStation').close()
+byId('test').onclick=()=>request({action:'test'})
+byId('keep').onclick=()=>byId('confirmRemove').close()
+byId('remove').onclick=()=>{
+  byId('confirmRemove').close()
+  request({action:'remove',url:selected.url,name:selected.name,confirmed:true})
+  byId('result').scrollIntoView({block:'center'})
+}
+for(const key of ['live','pending','problems'])byId(key).onclick=()=>{if(catalog){view=key;render()}}
+request()
+</script>
+</html>

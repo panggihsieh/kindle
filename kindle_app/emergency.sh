@@ -7,7 +7,7 @@ APP_ID="com.meishan.clock"
 APP_DIR="/mnt/us/meishan"
 APPREG="/var/local/appreg.db"
 COMMAND="/usr/bin/mesquite -l ${APP_ID} -c ${APP_DIR}/"
-# 1 keeps the screen on (needs a charger), 0 lets the Kindle sleep as usual.
+# 1 keeps the calendar awake while visible, 0 leaves normal sleep enabled.
 KEEP_AWAKE=1
 
 launch()
@@ -25,7 +25,7 @@ launch()
 
 	if [ -f "${APP_DIR}/restart_watch.sh" ] ; then
 		cp "${APP_DIR}/restart_watch.sh" /tmp/meishan-restart.sh
-		/bin/sh /tmp/meishan-restart.sh "${APP_DIR}" > /dev/null 2>&1 &
+		/bin/sh /tmp/meishan-restart.sh "${APP_DIR}" "${KEEP_AWAKE}" > /dev/null 2>&1 &
 	fi
 
 	if [ -f "${APP_DIR}/radio.sh" ] ; then
@@ -46,10 +46,6 @@ INSERT INTO handlerIds VALUES ('${APP_ID}');
 INSERT INTO properties (handlerId, name, value) VALUES ('${APP_ID}','command','${COMMAND}');
 INSERT INTO properties (handlerId, name, value) VALUES ('${APP_ID}','unloadPolicy','unloadOnPause');
 COMMIT;" || { echo "registration failed" ; return ; }
-	fi
-
-	if [ "${KEEP_AWAKE}" = "1" ] ; then
-		lipc-set-prop com.lab126.powerd preventScreenSaver 1
 	fi
 
 	lipc-set-prop com.lab126.appmgrd start "app://${APP_ID}"

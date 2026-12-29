@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kindle 維護中心</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192526;--green:#156154;--line:#d8dedb}
+body{margin:0;color:var(--ink);background:#f5f6f3;font:15px/1.55 "Segoe UI","Microsoft JhengHei",sans-serif}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,main{max-width:1070px;margin:auto;padding:0 clamp(14px,3vw,32px)}
+nav,.flex,.tabs,.brand,nav a,button{display:flex;align-items:center}
+nav,.flex{justify-content:space-between;gap:6px}
+nav{min-height:62px}
+.brand{font-size:19px;font-weight:700;gap:9px;letter-spacing:.3px}
+svg{flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+a,button{color:inherit;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+nav a{gap:6px;font-size:14px}
+a:hover{text-decoration:underline}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,33%,329px);gap:clamp(14px,3vw,36px);padding-block:20px;align-items:start}
+button{justify-content:center;gap:7px;border:1px solid #c1cec8;background:white;border-radius:8px;min-height:42px;padding:7px 12px}
+button:hover:not(:disabled){background:#e7f0eb}
+button:disabled{opacity:.46;cursor:default}
+.tabs{gap:2px;padding:3px;border-radius:9px;background:#e4e9e5}
+.tabs button{border:0;background:none;font-size:14px;min-height:34px;padding:4px 11px;color:#546360}
+.tabs button[aria-pressed=true]{background:white;color:#153e36;box-shadow:0 1px 4px #12251818}
+#expand{font-size:13px;white-space:nowrap}
+#screen{position:relative;overflow:hidden;background:white;width:100%;aspect-ratio:3/4;margin:14px auto;border-radius:6px;box-shadow:0 0 0 1px #0002,0 5px 20px #2438320c}
+#screen iframe{position:absolute;top:0;left:0;width:600px;height:800px;border:0;transform-origin:top left;background:white}
+#empty{padding:28px;text-align:center}
+#caption{font-size:13px;text-align:center;color:#596663;margin:0}
+aside{border:1px solid var(--line);border-radius:14px;background:white;padding:clamp(14px,2.2vw,24px)}
+h2,h3,p{margin:0}
+h2{font-size:18px}h3{font-size:16px}
+p{font-size:14px;color:#52615d;overflow-wrap:anywhere}
+#check{font-size:13px;min-height:32px;padding:3px 6px;border:0;color:var(--green)}
+.unit{margin-top:14px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.unit p{margin-top:3px}
+#device,#local{font-weight:650;font-size:16px}
+#device:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#98a39e;margin-right:7px}
+#device.connected:before{background:#25816a}
+#notice:not(:empty){padding:10px 12px;border-radius:8px;background:#fff3dc;color:#794511;margin:12px 0 0}
+#build,#upload{width:100%;margin-top:12px}
+.primary{background:var(--green);color:white;border-color:transparent}
+.primary:hover:not(:disabled){background:#104b42}
+#log{color:var(--green);font-size:14px}
+#log:not(:empty){margin-top:12px}
+#log.error{color:#a1281c}
+#foot{margin-top:10px;font-size:13px}
+dialog{border:0;border-radius:14px;padding:24px;color:inherit;width:min(410px,92vw)}
+dialog p{margin:14px 0}
+dialog::backdrop{background:#0c20216b}
+dialog button{flex:1}
+@media(min-width:960px){#screen{max-width:min(600px,calc((100vh - 185px)*.75));min-width:370px}.preview>.flex{max-width:600px;margin:auto}}
+@media(max-width:609px){main{grid-template-columns:1fr}#screen{max-width:420px}.brand{font-size:17px}nav{min-height:54px}.tabs button{padding:4px 8px}}
+</style>
+<header><nav>
+<div class="brand"><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><rect x="2" y="1.5" width="22" height="27" rx="4"/><path d="M7 8h12M7 13h12M7 18h7M12 24h2"/></svg>Kindle 維護中心</div>
+<a href="stations.html"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 16-6"/><rect x="2" y="8" width="20" height="14" rx="2"/><circle cx="8" cy="15" r="3"/><path d="M15 13h4m-4 4h2"/></svg>電台管理</a>
+</nav></header>
+<main>
+<section class="preview">
+<div class="flex">
+<div class="tabs" aria-label="預覽版本"><button id="kindle" aria-pressed="true">Kindle 預覽</button><button id="desktop" aria-pressed="false">桌面操作</button></div>
+<a id="expand" href="index.html" target="_blank" rel="noopener">放大 ↗</a>
+</div>
+<div id="screen"><p id="empty">正在檢查建置檔…</p><iframe hidden title="可操作的日曆電台預覽"></iframe></div>
+<p id="caption">600 × 800 · 預覽可用滑鼠操作，不會控制實機。</p>
+</section>
+<aside>
+<div class="flex"><h2>USB 裝置</h2><button id="check">↻ 重新偵測</button></div>
+<div class="unit">
+<div id="device">偵測中…</div>
+<p id="installed"></p>
+<p id="notice"></p>
+</div>
+<div class="unit">
+<div id="local">本機版本</div>
+<p id="summary"></p>
+<button id="build">重新建置預覽</button>
+</div>
+<button class="primary" disabled id="upload">上傳到 Kindle</button>
+<p id="foot">上傳前會備份原程式。書籍、記事與裝置設定會保留。</p>
+<p role="status" id="log"></p>
+</aside>
+</main>
+<dialog id="review">
+<h2>確認更新 Kindle</h2>
+<p id="compare"></p>
+<p>會先在電腦備份，再替換日曆程式與電台清單。完成後安全退出並拔線，Kindle 會自動重啟。桌面瀏覽器內的設定不會上傳。</p>
+<div class="flex"><button id="cancel">取消</button><button class="primary" id="send">備份並上傳</button></div>
+</dialog>
+<script>
+const el=id=>document.getElementById(id),frame=document.querySelector('iframe')
+let state,mode='kindle',busy=false,reviewToken
+new ResizeObserver(()=>frame.style.transform='scale('+el('screen').clientWidth/600+')').observe(el('screen'))
+function preview(next,force=false){
+  mode=next
+  for(const id of ['kindle','desktop'])el(id).setAttribute('aria-pressed',mode===id)
+  const isDevice=mode==='kindle'
+  const src=isDevice?'dist/meishan/index.html':'index.html'
+  const empty=isDevice&&!state?.preview
+  el('empty').textContent='請先建置 Kindle 預覽。'
+  el('empty').hidden=!empty
+  frame.hidden=el('expand').hidden=empty
+  el('expand').href=src
+  if(!empty&&(force||frame.getAttribute('src')!==src))frame.src=src
+  el('caption').textContent=isDevice?'600 × 800 · 可用滑鼠操作。電量、Wi-Fi 和音訊需在實機驗證。':'桌面版僅供操作，USB 上傳使用 Kindle 建置檔。'
+}
+function render(){
+  const d=state.device,b=state.local
+  el('device').textContent=d?'Kindle Touch（'+d.drive+'）':'未偵測到相符裝置'
+  el('device').classList.toggle('connected',!!d)
+  el('installed').textContent=d?d.firmware+' · '+d.version+' · '+d.count+' 台':''
+  el('notice').textContent=state.reason
+  el('local').textContent=b?'本機 '+b.version+' · '+b.count+' 台':'尚未建置'
+  el('summary').textContent=state.ready?'建置檔與專案一致。':'請重新建置以套用最新內容。'
+  el('build').textContent=state.preview?'重新建置預覽':'建置 Kindle 預覽'
+  el('upload').disabled=!state.token
+  if(!state.token&&el('review').open)el('review').close()
+}
+async function run(action){
+  if(busy)return
+  busy=true
+  el('check').disabled=el('build').disabled=el('upload').disabled=true
+  const log=el('log')
+  log.className=''
+  log.textContent=action==='build'?'建置中，正在更新天氣與日曆…':action==='upload'?'正在備份與驗證，請勿拔線…':''
+  try{
+    const options=action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:reviewToken,confirmed:action==='upload'})}:{cache:'no-store'}
+    const response=await fetch('/api/maintenance',options)
+    const result=await response.json()
+    if(!response.ok)throw Error(result.error)
+    state=result
+    render()
+    if(action==='build'){
+      log.textContent='已完成建置，請預覽後再上傳。'
+      preview('kindle',true)
+    }else if(result.backup){
+      log.textContent='上傳已驗證。請安全退出並拔線，等候自動重啟。備份位於 '+result.backup
+    }else preview(mode)
+  }catch(error){
+    log.textContent=error.message+' 請重新偵測。'
+    log.className='error'
+  }finally{
+    busy=false
+    el('check').disabled=el('build').disabled=false
+  }
+}
+el('desktop').onclick=()=>preview('desktop')
+el('kindle').onclick=()=>preview('kindle')
+el('check').onclick=()=>run()
+el('build').onclick=()=>run('build')
+el('upload').onclick=()=>{
+  const d=state.device,b=state.local
+  reviewToken=state.token
+  el('compare').textContent='目標 '+d.drive+' '+d.firmware+'。將從 '+d.version+'（'+d.count+' 台）更新到 '+b.version+'（'+b.count+' 台）。'
+  el('review').showModal()
+}
+el('cancel').onclick=()=>el('review').close()
+el('send').onclick=()=>{el('review').close();run('upload')}
+window.addEventListener('pageshow',event=>{if(event.persisted)run()})
+run()
+</script>
+</html>

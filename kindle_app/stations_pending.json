@@ -1,0 +1,14 @@
+[
+  {"group": "台灣", "region": "", "name": "中廣流行網", "url": "http://n03.rcs.revma.com/aw9uqyxy2tzuv"},
+  {"group": "台灣", "region": "", "name": "i like radio", "url": "http://n02-eu1.rcs.revma.com/s1zttsg3qtzuv"},
+  {"group": "台灣", "region": "", "name": "中廣音樂網", "url": "http://n03.rcs.revma.com/ndk05tyy2tzuv"},
+  {"group": "台灣", "region": "", "name": "ICRT", "url": "http://n03.rcs.revma.com/x27mfpztxp3vv"},
+  {"group": "古典音樂", "region": "美國", "name": "WQXR", "url": "http://stream.wqxr.org/wqxr"},
+  {"group": "古典音樂", "region": "美國", "name": "YourClassical", "url": "http://cms.stream.publicradio.org/cms.mp3"},
+  {"group": "古典音樂", "region": "法國", "name": "France Musique", "url": "http://icecast.radiofrance.fr/francemusique-midfi.mp3"},
+  {"group": "古典音樂", "region": "法國", "name": "Radio Classique", "url": "http://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3"},
+  {"group": "古典音樂", "region": "荷蘭", "name": "NPO Klassiek", "url": "http://icecast.omroep.nl/radio4-bb-mp3"},
+  {"group": "New Age", "region": "", "name": "Ambient Sleeping Pill", "url": "http://radio.stereoscenic.com/asp-h"},
+  {"group": "New Age", "region": "", "name": "Klassik Radio Healing", "url": "http://stream.klassikradio.de/healing/mp3-128/"},
+  {"group": "New Age", "region": "", "name": "Nature Radio Sleep", "url": "http://az1.mediacp.eu/listen/natureradiosleep/radio.mp3"}
+]

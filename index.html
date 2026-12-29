@@ -2,12 +2,12 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#dededb;display:grid;place-items:center;min-height:100vh;color:#141414;font:20px Arial,"Microsoft JhengHei",sans-serif}main{background:#fff;width:600px;height:800px;padding:24px 32px;transform-origin:top left}header,nav,section,footer,aside{display:flex;align-items:center;justify-content:space-between}header{font:bold 16px Arial;letter-spacing:3px;border-bottom:3px solid;padding-bottom:12px}time{font:bold 106px/1.28 Arial;letter-spacing:-6px}aside{flex-direction:column;gap:7px}nav{border-top:1px solid;padding:8px 0;font-size:26px}button{background:white;border:0;font:inherit;min-width:50px;height:48px;cursor:pointer;border-radius:8px}button:hover,button:active{background:#ddd}#days{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:25px;height:292px;grid-template-rows:35px repeat(var(--rows),1fr);align-items:center}small{font-size:17px}#days b{font-size:18px}i{display:inline-grid;place-items:center;width:46px;height:46px;font-style:normal;border-radius:50%}.black{background:#141414;color:white}.black:hover{background:#444}article{border-top:4px solid;margin-top:12px;padding-top:16px}h2{margin:6px 0;font-size:30px}footer{margin-top:9px;gap:12px}input{flex:1;accent-color:black;height:40px}#play{border-radius:50%;height:68px;width:68px;font-size:27px}svg{vertical-align:middle}#panel{position:absolute;bottom:20px;left:24px;right:24px;background:white;border:3px solid;padding:14px}#panel button{width:100%}
 </style>
-<div id="frame"><main><header><strong lang="ja" style="font-family: ClockKai,DFKai-SB,&quot;Yu Mincho&quot;, &quot;MS Mincho&quot;, serif">大南五甲邦基師</strong><small>v.0.1.10<br>楷書正黑體切換</small></header>
-<section><time></time><aside><strong id="date"></strong><small id="lunar"></small></aside></section>
+<div id="frame"><main><header><strong lang="ja" style="font-family: ClockKai,DFKai-SB,&quot;Yu Mincho&quot;, &quot;MS Mincho&quot;, serif">大南五甲邦基師</strong><small style="display:flex;align-items:center;gap:8px"><button id="wifiEntry" type="button" aria-label="Wi-Fi 設定" style="display:inline-flex;align-items:center;gap:3px;padding:0 3px;height:38px;background:white;color:black;border:0;font:bold 14px Arial"><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 11Q16 -1 30 11M6 16Q16 7 26 16M10 21Q16 15 22 21" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="16" cy="25" r="2.5"/></svg>Wi-Fi ?</button></small></header>
+<section><time></time><aside><div id="lunar"><span>農曆</span> <strong id="lunarMonth"></strong><b id="lunarDay"></b></div></aside></section>
 <nav><button onclick="move(-1)" aria-label="上個月">❮</button><button onclick="month=now.getMonth();draw()" title="回到本月"><strong id="title"></strong></button><button onclick="move(1)" aria-label="下個月">❯</button></nav>
 <div id="days"></div>
-<article><section><div><small id="state"></small><h2 id="station"></h2></div><button onclick="showStations()">☰ 選台</button></section>
-<section><button onclick="change(-1)" aria-label="上一台">◀◀</button><button class="black" id="play" onclick="playing=!playing;radio()" aria-label="播放或暫停"></button><button onclick="change(1)" aria-label="下一台">▶▶</button><svg width="220" height="48" id="wave"></svg></section>
+<article><section><div><small id="state"></small><h2 id="station" onclick="showStations()" style="cursor:pointer"></h2></div><button onclick="showStations()" style="min-width:120px;min-height:56px;font-size:22px;touch-action:manipulation">☰ 選台</button></section>
+<section><button onclick="change(-1)" aria-label="上一台">◀◀</button><button class="black" id="play" onclick="toggleRadio()" aria-label="播放或暫停"></button><button onclick="change(1)" aria-label="下一台">▶▶</button><svg width="220" height="48" id="wave"></svg></section>
 <footer>音量<input aria-label="音量" type="range" value="55" oninput="level.value=value+'%'"><output id="level">55%</output></footer></article><div hidden id="panel"></div></main></div>
 <style>
 main time#flip{display:flex;align-items:center;gap:5px;font:bold 108px/1 Arial;letter-spacing:0;cursor:pointer;padding:15px 0}
@@ -48,43 +48,74 @@ function renderFlip(value){
  })
 }
 </script>
+<script src="station_order.js"></script>
 <script>
-const pop=['Hit FM 聯播網','KISS Radio','中廣音樂網','好事聯播網','ICRT']
-const classic=['BBC Radio 3','Classic FM','WQXR','France Musique','ABC Classic','愛樂電台']
-const regions=['英國','英國','美國','法國','澳洲','台灣']
+const stations=[{"group": "古典音樂", "region": "美國", "name": "WFMT"}]
+const previewPlays=stationOrder('desktopStationPlays')
+function toggleRadio(){
+ playing=!playing
+ if(playing)previewPlays.played(names[idx],Date.now())
+ radio()
+}
 function choose(i){
+ if(mode===4||(playing&&idx!==i))previewPlays.played(names[i],Date.now())
  idx=i
  sessionStorage.setItem('musicStation',names[i])
  if(mode===4)return jump(3)
  panel.hidden=true
  radio()
 }
-function change(n){choose((idx+n+names.length)%names.length)}
+function change(n){if(names.length>1)choose(previewPlays.step(names,idx,n))}
 function showStations(){
- panel.innerHTML='<section><strong>選擇電台</strong><button onclick="mode===4?jump(0):panel.hidden=true">關閉 ×</button></section><div class="columns"></div>'
- for(const [k,list] of [pop,classic].entries()){
+ panel.innerHTML='<section><strong>選擇電台</strong><a href="stations.html" target="_top">電台管理</a><button onclick="mode===4?jump(0):panel.hidden=true">關閉 ×</button></section><div class="columns"></div>'
+ const categories=new Set(stations.map(s=>s.group))
+ const ranked=previewPlays.rank(names)
  const col=document.createElement('div')
- col.innerHTML='<h3>'+(k?'全球古典':'台灣流行')+'</h3>'
- list.forEach((name,j)=>{
- const i=names.indexOf(name),b=document.createElement('button')
- b.textContent=(k?regions[j]+' · ':'')+name
- b.className=idx===i?'black':''
- b.onclick=()=>choose(i)
- col.append(b)
- })
- panel.querySelector('.columns').append(col)
+ function section(category,indices){
+   const title=document.createElement('h3')
+   title.textContent=category
+   col.append(title)
+   indices.forEach(i=>{
+     const {name,region}=stations[i]
+     const b=document.createElement('button')
+     b.textContent=(region?region+' · ':'')+name+(stations[i].pending?'（待驗證）':'')
+     b.className=idx===i?'black':''
+     b.onclick=()=>choose(i)
+     const row=document.createElement('div'),star=document.createElement('button')
+     row.style.cssText='display:grid;grid-template-columns:56px 1fr;align-items:stretch'
+     star.textContent=previewPlays.starred(name)?'★':'☆'
+     star.setAttribute('aria-label',(previewPlays.starred(name)?'取消收藏':'加入收藏')+name)
+     star.onclick=()=>{previewPlays.toggleStar(name);radio();showStations()}
+     row.append(star,b)
+     col.append(row)
+   })
  }
+ if(ranked.favorites.length)section('★ 收藏',ranked.favorites)
+ if(categories.size>1&&ranked.frequent.length)section('常聽',ranked.frequent)
+ for(const category of categories)section(category,ranked.order.filter(i=>stations[i].group===category))
+ col.style.gridColumn='1 / -1'
+ panel.querySelector('.columns').append(col)
+ panel.insertAdjacentHTML('beforeend','<p style="font-size:16px">桌面選台僅模擬操作，請到「電台管理」試播網址。</p>')
  panel.hidden=false
 }
 
-const $=id=>document.getElementById(id), now=new Date(), names=[...pop,...classic];let month=now.getMonth(),idx=0,playing=false
+const $=id=>document.getElementById(id), now=new Date(), names=stations.map(s=>s.name);let month=now.getMonth(),idx=0,playing=false
 function fit(){let s=Math.min(innerWidth/600,innerHeight/800,1);document.querySelector('main').style.transform='scale('+s+')';frame.style.cssText='width:'+600*s+'px;height:'+800*s+'px;overflow:clip'}
 onresize=fit;fit()
-const clockTime=document.querySelector("time"),lunar=$("lunar"),dayDate=$("date"),station=$("station"),state=$("state"),play=$("play"),wave=$("wave"),days=$("days"),panel=$("panel"),monthTitle=$("title");function tick(){let d=new Date();const displayTime=localStorage.getItem('時間格式')==='12 小時制'?String(d.getHours()%12||12)+d.toTimeString().slice(2,5):d.toTimeString().slice(0,5);if(clockTime.dataset.value!==displayTime.padStart(5,'0'))renderFlip(displayTime);dayDate.textContent=d.toLocaleDateString('zh-TW',{month:'long',day:'numeric',weekday:'long'});lunar.hidden=localStorage.getItem('農曆日期')==='隱藏';lunar.textContent=d.toLocaleDateString('zh-TW-u-ca-chinese',{month:'long',day:'numeric'}).replace(/^(閏?)(冬月|十一月)/,'$1十一月(冬月)').replace(/^(閏?)(臘月|十二月)/,'$1十二月(臘月)');if(d.getDate()!=now.getDate()){month+=d.getMonth()-now.getMonth();now.setTime(+d);draw()}}
+const clockTime=document.querySelector("time"),lunar=$("lunar"),station=$("station"),state=$("state"),play=$("play"),wave=$("wave"),days=$("days"),panel=$("panel"),monthTitle=$("title");function tick(){let d=new Date();const displayTime=localStorage.getItem('時間格式')==='12 小時制'?String(d.getHours()%12||12)+d.toTimeString().slice(2,5):d.toTimeString().slice(0,5);if(clockTime.dataset.value!==displayTime.padStart(5,'0'))renderFlip(displayTime);
+lunar.hidden=localStorage.getItem('農曆日期')==='隱藏'
+if(!lunar.hidden && lunar.dataset.day!==d.toDateString()){
+ const parts=new Intl.DateTimeFormat('zh-TW-u-ca-chinese',{month:'long',day:'numeric'}).formatToParts(d)
+ const monthName=parts.find(part=>part.type==='month').value
+ $('lunarMonth').textContent=monthName.replace(/^(閏?)(冬月|十一月)$/,'$1十一月(冬月)').replace(/^(閏?)(臘月|十二月)$/,'$1十二月(臘月)')
+ $('lunarDay').textContent=parts.find(part=>part.type==='day').value+'日'
+ lunar.dataset.day=d.toDateString()
+}
+if(d.getDate()!=now.getDate()){month+=d.getMonth()-now.getMonth();now.setTime(+d);draw()}}
 function move(n){month+=n;draw()}
 function draw(){let d=new Date(now.getFullYear(),month,1),start=d.getDay(),count=new Date(now.getFullYear(),month+1,0).getDate();monthTitle.textContent=d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月';days.style.setProperty('--rows',Math.ceil((count+start)/7));days.innerHTML=Array.from('日一二三四五六',x=>'<b>'+x+'</b>').join('')+'<span></span>'.repeat(start);for(let n=1;n<=count;n++)days.innerHTML+='<div><i class="'+(month===now.getMonth()&&n===now.getDate()?'black':'')+'">'+n+'</i></div>'}
 
-function radio(){station.textContent=names[idx];state.textContent=(idx<pop.length?'台灣流行':'全球古典 · '+regions[idx-pop.length])+'　/　'+(playing?'模擬播放中':'已暫停');play.textContent=playing?'Ⅱ':'▶';wave.innerHTML=Array.from({length:44},(_,i)=>{let h=playing?4+40*Math.abs(Math.sin(i*.53)*Math.cos(i*.17+idx)):4;return '<rect x="'+i*5+'" y="'+(24-h/2)+'" width="3" height="'+h+'"/>'}).join('')}
+function radio(){station.textContent=(previewPlays.starred(names[idx])?"★ ":"")+names[idx];state.textContent=(stations[idx].pending?'待驗證 · ':'')+stations[idx].group+(stations[idx].region?' · '+stations[idx].region:'')+'　/　'+(playing?'模擬播放中':'已暫停');play.textContent=playing?'Ⅱ':'▶';wave.innerHTML=Array.from({length:44},(_,i)=>{let h=playing?4+40*Math.abs(Math.sin(i*.53)*Math.cos(i*.17+idx)):4;return '<rect x="'+i*5+'" y="'+(24-h/2)+'" width="3" height="'+h+'"/>'}).join('')}
 
 tick();setInterval(tick,1000);draw();radio()
 </script><style>
@@ -97,6 +128,11 @@ h1{font-size:38px;margin:46px 0 22px}.line{display:flex;align-items:center;justi
 <script>
 const mode=Number(location.search.slice(1))||0, main=document.querySelector('main'), header=document.querySelector('header'),article=document.querySelector('article'),clockArea=document.querySelector('section'),nav=document.querySelector('nav')
 const jump=n=>location.search='?'+n
+const wifiDialog=document.createElement('dialog')
+wifiDialog.style.cssText='max-width:min(380px,90vw);border:2px solid;padding:22px;line-height:1.6;font-size:18px'
+wifiDialog.innerHTML='<strong>Wi-Fi 設定</strong><p>桌面預覽尚未連線到 Kindle，無法讀取訊號。</p><p>請在 Kindle 按 Home，開啟 Menu → Settings → Wi-Fi Networks 選擇網路。</p><form method="dialog"><button style="font:inherit;padding:5px 25px">關閉</button></form>'
+document.body.appendChild(wifiDialog)
+document.getElementById('wifiEntry').onclick=e=>{e.stopPropagation();wifiDialog.showModal()}
 header.style.cursor='pointer';header.onclick=()=>jump(0)
 if(mode)header.title='回首頁'
 if(mode===1){main.className='fullcal';main.replaceChildren(header,nav,days)}
@@ -104,12 +140,33 @@ if(mode===2){main.className='clock';main.replaceChildren(header,clockArea)}
 if(mode===3){main.className='listen';wave.setAttribute('viewBox','0 0 220 48');main.replaceChildren(header,article,panel);playing=true;radio();document.querySelector('article button').onclick=()=>jump(4)}
 
 if(mode===5){main.replaceChildren(header);header.insertAdjacentHTML('afterend','<h1>顯示與播放</h1><div class="line">介面語言<b>繁體中文</b></div>');for(const [k,opts] of Object.entries({'時間格式':['24 小時制','12 小時制'],'農曆日期':['顯示','隱藏'],'預設電台':names,'預設音量':['55%','75%','100%','0%','25%']})){let row=document.createElement('div');row.className='line';row.textContent=k;let b=document.createElement('button');b.textContent=localStorage.getItem(k)||opts[0];b.onclick=()=>{b.textContent=opts[(opts.indexOf(b.textContent)+1)%opts.length];localStorage.setItem(k,b.textContent);if(k==='預設電台')sessionStorage.removeItem('musicStation')};row.append(b);main.append(row)}}
-idx=Math.max(0,names.indexOf(sessionStorage.getItem('musicStation')||localStorage.getItem('預設電台')));radio();if(mode===4){main.replaceChildren(header,panel);showStations()}
+function initialStation(){
+ const fallback=Math.max(0,names.indexOf(sessionStorage.getItem('musicStation')||localStorage.getItem('預設電台')))
+ return mode===3?fallback:previewPlays.initial(names,fallback)
+}
+idx=initialStation();radio();if(mode===4){main.replaceChildren(header,panel);showStations()}
+// Keep the offline example when viewing index.html directly from disk.
+if(location.protocol!=='file:')Promise.all(['stations','stations_pending'].map(key=>fetch('kindle_app/'+key+'.json',{cache:'no-store'}).then(r=>r.json())))
+  .then(([live,pending])=>{
+   const rows=live.concat(pending.map(s=>({...s,pending:true})))
+   if(!rows.length)return
+   stations.splice(0,stations.length,...rows)
+   names.splice(0,names.length,...rows.map(s=>s.name))
+   idx=initialStation()
+   radio()
+   if(!panel.hidden)showStations()
+ }).catch(()=>console.warn('無法載入正式清單，顯示離線範例。'))
 let vol=localStorage.getItem('預設音量')||'55%';document.querySelector('input')?.setAttribute('value',parseInt(vol));if($('level'))level.value=vol
 </script>
 <style>
 main{position:relative;padding-top:17px}
 main:not([class]) time{font-size:86px}
+#lunar{text-align:center;font:bold 26px/1.25 Arial,sans-serif;white-space:nowrap}
+#lunar span{font-size:.68em;vertical-align:middle}
+#lunar strong{vertical-align:middle}
+#lunarDay{display:block;font-size:50px;line-height:1.15;margin-top:3px}
+.clock #lunar{font-size:42px}
+.clock #lunarDay{font-size:76px}
 main:not([class]) nav{padding:0}
 main:not([class]) #days{height:218px;font-size:23px;grid-template-rows:25px repeat(var(--rows),1fr)}
 main:not([class]) i{width:32px;height:32px}
@@ -121,7 +178,10 @@ main:not([class]) #panel button:last-child{display:block;text-align:center;heigh
 .fullcal #days{height:455px}.fullcal nav{margin:16px 0}
 .listen article{margin-top:40px}.listen footer{margin-top:35px}
 #strip{position:absolute;bottom:14px;left:32px;right:32px;border-top:3px solid;padding-top:9px}
-#strip section{font-size:17px;margin-bottom:12px}
+#strip section{font-size:17px;margin-bottom:12px;display:grid;grid-template-columns:1fr auto 1fr}
+#strip #place{justify-self:start}
+#strip a{justify-self:end}
+#strip small{font:12px Arial}
 #strip a{color:inherit;font-size:14px}
 #forecast{display:flex;justify-content:space-around;text-align:center;min-height:63px}
 #forecast div{flex:1;font-size:18px}#forecast div+div{border-left:1px solid}
@@ -130,17 +190,19 @@ main:not([class]) #panel button:last-child{display:block;text-align:center;heigh
 #forecast strong{font-size:19px}
 #strip{bottom:8px;padding-top:5px}
 #strip section{margin-bottom:5px}
-main:not([class]) time#flip{padding:8px 0}
+main:not([class]) time#flip{padding:8px 0;min-width:0;margin-right:18px}
+main:not([class]) aside{flex-shrink:0}
 main:not([class]) article{margin-top:3px;padding-top:4px}
 .fullcal #days{height:440px}
 .listen footer{margin-top:15px}
 </style>
-<script src="weather.js"></script>
+<script src="weather.js?v=0.1.10"></script>
 <style>
 main #panel,main:not([class]) #panel{padding:16px;background:white}
-#panel .columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#panel .columns{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-height:440px;overflow:auto}
+#panel a{color:inherit;font-size:18px;text-underline-offset:4px}
 #panel h3{margin:8px 0;padding-bottom:10px;border-bottom:2px solid;font-size:22px}
-#panel .columns button,#panel .columns button:last-child,main:not([class]) #panel .columns button:last-child{display:block;height:54px;text-align:left;font-size:19px;white-space:nowrap;padding:0 5px}
+#panel .columns button,#panel .columns button:last-child,main:not([class]) #panel .columns button:last-child{display:block;min-height:48px;height:auto;text-align:left;font-size:18px;white-space:normal;padding:0 5px}
 #panel section button:last-child,main:not([class]) #panel section button:last-child{display:block;width:auto;height:40px;border:none;font-size:18px}
 .listen h2{font-size:40px}
 </style><style>
@@ -151,4 +213,24 @@ main #panel,main:not([class]) #panel{padding:16px;background:white}
 #headingSettings input,#headingSettings select{display:block;width:100%;height:50px;margin-top:6px;border:1px solid;padding:6px;font:22px Arial}
 #headingSettings .sample{display:grid;place-items:center;height:70px;border-block:1px solid;margin:20px 0}
 #headingSettings button{padding:0 16px}
-</style><script src="heading.js"></script></html>
+footer output{width:3em;text-align:right;font-variant-numeric:tabular-nums}
+footer input[type=range]{
+  appearance:none;-webkit-appearance:none;min-width:0;height:48px;margin:0 18px;
+  background:linear-gradient(to right,#111 0 var(--volume,55%),#bbb var(--volume,55%) 100%) center/100% 7px no-repeat;
+  cursor:pointer;touch-action:none
+}
+footer input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:36px;height:36px;background:#111;border:3px solid white;
+  border-radius:50%;box-shadow:0 0 0 2px #111
+}
+footer input[type=range]::-moz-range-thumb{
+  width:30px;height:30px;background:#111;border:3px solid white;border-radius:50%;box-shadow:0 0 0 2px #111
+}
+</style><script>
+const volumeSlider=document.querySelector('footer input[type=range]')
+if(volumeSlider){
+  const paintVolume=()=>volumeSlider.style.setProperty('--volume',volumeSlider.value+'%')
+  volumeSlider.addEventListener('input',paintVolume)
+  paintVolume()
+}
+</script><script src="heading.js"></script></html>

@@ -1,5 +1,15 @@
 # Kindle Touch 日曆電台
 
+## Windows 維護中心
+
+雙擊 [Start-Kindle.cmd](Start-Kindle.cmd)，或在專案目錄執行 `.\Start-Kindle.cmd`。需要 Python 3.10 以上版本，第一次執行會在專案的 `.venv` 安裝相依套件。瀏覽器會開啟 [localhost:8765](http://localhost:8765/)。保持啟動視窗開啟，完成後按 Ctrl+C 結束。若已啟動，重複雙擊會開啟現有服務。若連接埠被占用，可執行 `.\.venv\Scripts\python.exe station_server.py --port 8764 --open`。
+
+1. 用「桌面操作」測試介面。「電台管理」修改正式清單後，按「重新建置預覽」，再用滑鼠檢查「Kindle 預覽」。預覽顯示 600 × 800 的建置檔，電量、Wi-Fi、喇叭、觸控與電子紙刷新仍要在 Kindle 驗證。瀏覽器的私人記事與偏好只留在電腦上。
+2. 將已安裝本專案的 Kindle Touch 接到 Windows，使用 **USB 儲存模式**，按「重新偵測」。只支援單一磁碟標籤為 Kindle、韌體為 5.3.7.3 (271528 002) 的裝置。USBNetwork 網卡模式沒有磁碟，需要切回儲存模式。複製檔案不依賴 SSH。
+3. 核對磁碟代號、程式版本和電台數。「上傳到 Kindle」→「備份並上傳」會用建置清單取代裝置的電台清單，不會自動合併。若根目錄有 `.bin` 更新檔或已有 `meishan/restart` 標記，請先處理該更新，切勿手動重啟。
+4. 維護中心會先將即將替換的程式檔備份至 `%USERPROFILE%\KindleBackups\K5-update-…`，逐檔核對 SHA-256，再上傳並驗證。只有成功後才建立 `meishan/restart`。不覆寫書籍、偏好、記錄檔或 USBNetwork。若更新中斷，請先檢查回報的復原狀態及備份，勿直接重啟。
+5. 顯示上傳已驗證後，從 Windows 安全退出磁碟、拔線並等候自動重啟。先確認 Kindle 上的版本與選台，再測試操作。
+
 **目前進度**　Kindle Touch 已越獄，開機後自動進入本專案畫面。越獄版 v.0.4.0 有真實電量、29 個網路電台、鳥叫與蟲鳴鬧鐘。使用者已在實機試用 v.0.4.0，回報全部正常。
 
 **下次從這裡開始**　Google 日曆（唯讀）尚未開始。電台如果失效，先看 Kindle 上的 `meishan/radio.log`，再到 [stations.json](kindle_app/stations.json) 換網址。電台長時間連續播放尚未測試。
@@ -58,11 +68,37 @@ python touch_server.py
 3. 點抬頭修改設定、重新整理確認保留。測試梅山與嘉義市切換、選台、行程記事及返回首頁。控制項有反應不代表音訊已連線。
 4. 兩個程序都以 Ctrl+C 停止。請修改 `kindle.html`，直接修改 `touch.html` 會在下次產生時被覆蓋。
 
-桌面設計預覽另用 `python -m http.server 8764 --bind 127.0.0.1`，在電腦開啟 [六頁總覽](http://127.0.0.1:8764/gallery.html)。這個網址僅供本機使用。
+## 桌面預覽與電台管理
+
+啟動維護中心後，在電腦開啟 [主畫面](http://127.0.0.1:8765/index.html) 或 [六頁總覽](http://127.0.0.1:8765/gallery.html)。管理服務只監聽本機 127.0.0.1。與免越獄版的 `touch_server.py` 同時使用時請指定不同連接埠。
+
+1. 按「選台」→「[電台管理](http://127.0.0.1:8765/stations.html)」。按「播放中文語音範例」可試聽專案內的 ClockTest.mp3。按「帶入 WFMT 範例」可查看正式電台的網址格式。
+2. 貼上公開的 HTTP 或 HTTPS 音訊直連網址，按「試播」。可填電台名稱、分類、地區。網址會明文存到專案，請勿使用含帳密或私人權杖的網址。
+3. 按「加入待驗證」，資料寫入 `kindle_app/stations_pending.json`。展開待驗證電台，實際聽到聲音後按「確認實播」並確認，才會移入 `kindle_app/stations.json`。桌面瀏覽器能播放不保證 Kindle 也能播放。
+4. 返回主畫面可看到更新的正式選台。管理服務不會自動覆寫實機。要更新 Kindle，請依下方步驟重新建置與安裝。
+
+### 收藏與常聽電台排序
+
+選台時點 ☆ 加入收藏，點 ★ 取消。收藏順序以加入時間為準，收藏台優先出現在各分類及上下台的播放順序中。重新開啟時優先預選第一個收藏台，不會自動開聲或中斷正在播放的電台。桌面和 Kindle 各自儲存收藏。
+
+
+Kindle v.0.4.5 起，每次播放器確認播放時記一次。音量調整、同一次播放的重連、鬧鐘和測試音不會重複計次。再次開啟「選台」時，各分類按播放次數由多至少排列，同分依正式清單順序。有多個分類且有收聽紀錄時，最前面的「常聽」會列出跨分類最多六台。未收藏的電台依正式清單、待驗證清單的順序切換。
+
+統計以電台名稱儲存在該裝置的本機儲存空間。改名後會另計。桌面模擬播放有獨立的排序，電台管理的試播和連線測試不影響排名。修改 `station_order.js` 後需重新建置。建置後可用 `node --test test_station_order.js` 驗證排序。
+
+### 測試電台與處理異常
+
+按「測試電台」會逐一檢查正式和待驗證清單的公開網址，只發送 HTTP HEAD，記錄時間、耗時、音訊格式或失敗原因。沒有格式資訊或不允許 HEAD 的來源會標為待試播。回應成功無法保證有聲音或長時間播放穩定。
+
+「問題電台」列出本次連線失敗或尚未處理的播放問題。連線恢復會清除連線異常標記。瀏覽器試播已登錄的網址發生播放錯誤時會自動記錄，也能在電台列選擇「沒有聲音」或「播放中斷」後按「記錄問題」。播放問題須手動按「已恢復」才會解除。
+
+每台的最近 20 筆事件及累計測試次數存於本機 `kindle_app/station_checks.json`，不納入 Git 或上傳到 Kindle。測試不會自動刪台。移除需展開問題電台並二次確認，至少保留一台正式電台。
 
 ## 越獄版
 
-### 更新到 Kindle
+### 手動更新到 Kindle
+
+建議優先使用上方 Windows 維護中心。手動更新前也需確認裝置型號與韌體、備份現有檔案，並確認根目錄沒有待安裝的 `.bin`。
 
 ```powershell
 python build_kindle_app.py
@@ -78,18 +114,27 @@ python build_kindle_app.py
 | --- | --- |
 | [emergency.sh](kindle_app/emergency.sh) | 越獄程式每次開機以 root 執行它。登錄並啟動畫面，開啟背景程式 |
 | [radio.sh](kindle_app/radio.sh) | 播放電台、控制音量、準時響鈴。網頁只能選固定清單內的電台與固定指令 |
-| [battery.sh](kindle_app/battery.sh)、[restart_watch.sh](kindle_app/restart_watch.sh) | 讀取電量、更新後自動重新啟動 |
-| [stations.json](kindle_app/stations.json) | 電台清單：台灣 6 台、古典 12 台、New Age 8 台、大陸科技與財經 3 台 |
+| [battery.sh](kindle_app/battery.sh)、[restart_watch.sh](kindle_app/restart_watch.sh) | 讀取電量、在日曆前景時防休眠、更新後自動重新啟動 |
+| [stations.json](kindle_app/stations.json) | 桌面選台和 Kindle 建置共用的正式清單 |
+| [stations_pending.json](kindle_app/stations_pending.json) | 桌面和 Kindle 均可選播，清單與播放狀態標示「待驗證」 |
 | [make_sounds.py](kindle_app/make_sounds.py) | 以程式合成鳥叫與蟲鳴，不使用錄音。重新產生才需要 numpy 與 ffmpeg |
+
+### 防休眠與喚醒驗收
+
+v.0.4.6 以後，日曆在前景時每 30 秒檢查一次防休眠設定，必要時重新套用，同時重設閒置計時器。偵測到休眠或 USB 切換後，若先前正在顯示日曆、現在已醒來且停在 Kindle 首頁，會嘗試開啟日曆一次。從日曆右上角點 Wi-Fi 進入系統設定後，按 Home 回到 Kindle 首頁會自動返回日曆一次。若先回到日曆或切換到閱讀器，這次自動返回就會取消。平常按 Home 仍可離開日曆。這個功能不會強制喚醒已休眠的裝置。
+
+保持喚醒會增加耗電，長時間使用建議接一般充電器。若要保留系統自動休眠，將 `kindle_app/emergency.sh` 的 `KEEP_AWAKE` 設為 `0`，再建置、更新及重新啟動。
+
+安裝後確認顯示 v.0.4.6 或更新版本，拔線並靜置至少 20 分鐘，確認時間仍在前進。若再次退出，記下時間，再連接 USB 查看 `meishan/boot.log` 和 `meishan/power.log`。後者只記狀態變化，`prevent=1` 代表已讀回防休眠開關，`timer_rc=0` 代表重設計時器的命令執行成功。
 
 ### 實機得知的限制
 
 - 系統內建 `gst-launch-0.10` 能解 MP3 與 AAC，但不能自己連網，所以由 `curl` 抓取後交給它播放。
-- `curl` 無法驗證目前的 HTTPS 憑證，電台一律使用 HTTP 網址。
+- 舊版 `curl` 無法驗證部分 HTTPS 憑證，優先使用電台提供的公開 HTTP 音訊網址。
 - 內建工具是 BusyBox 1.17.1，沒有 `hexdump`，也不支援 `head -c` 與 `grep -E`。分段傳送的電台（HLS）改用 `od` 或 `cmp` 取出聲音。
 - 用 `amixer` 改喇叭音量只會改數字，聲音不變。[核心驅動](https://github.com/katadelos/linux-2.6.31-lab126/blob/master/sound/soc/codecs/wm8962.c)需要另外的更新位元，因此改寫 `/sys` 下的 `wm8962_codec_diags_volume`。
 
-電台依 [Radio Browser](https://www.radio-browser.info/) 的收聽次數與可用性挑選，並非公認排名。每台都在電腦上以相同方式播放 10 秒以上並確認有聲音。電台網址可能隨時變更。
+原始電台清單參考 [Radio Browser](https://www.radio-browser.info/)。電台網址可能隨時變更，請以實際收聽結果為準。
 
 ## 資料與素材
 

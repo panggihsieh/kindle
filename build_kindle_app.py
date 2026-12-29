@@ -25,8 +25,17 @@ try{kindle.appmgr.ongo=function(){kindle.chrome.setTitleBar('','日曆電台')}}
 # E-ink: solid black, heavier strokes, no line across the digits, no stray button edges.
 CLEAR_CSS = '''#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
 #grid td,#forecast td,#vol,#state,small,#info,#level{font-weight:bold}#head td:last-child{font-size:15px;font-weight:bold}
+#head td{vertical-align:middle}
+#head td:first-child button,#wifi{font:bold 15px Arial,sans-serif;white-space:nowrap;vertical-align:middle}
+#battery{display:inline-block;position:relative;vertical-align:middle;width:24px;height:24px;line-height:0}
+#battery i{position:absolute;left:3px;top:8px;height:8px;background:black}
 #fill{border:0}.vb{min-width:88px;height:52px;padding:4px 12px;vertical-align:middle}#meter{width:210px;height:16px;margin:0 10px}#vol{display:inline-block;width:56px}
-#date small{font-size:17px}#bell{margin-top:3px;font-weight:bold;min-height:36px;padding:2px 10px}#extra #tabs{margin:6px 0}#extra #tabs button{min-width:120px;font-weight:bold}
+#music #bell{font:bold 16px Arial,sans-serif;min-height:38px;padding:2px 9px;margin-right:10px;vertical-align:middle}
+#music #bell+button{vertical-align:middle;min-width:120px;min-height:56px;font-size:22px;font-weight:bold;touch-action:manipulation}
+#music #station{cursor:pointer;line-height:1.35;touch-action:manipulation}
+#extra #tabs{margin:6px 0}#extra #tabs button{min-width:84px;font-weight:bold;font-size:18px}
+#extra td button.star{width:19%;font-size:26px;margin:3px 0;vertical-align:middle;min-height:54px}
+#extra td button.tune{width:77%;margin:3px 1%;vertical-align:middle;min-height:54px;white-space:normal}
 #extra #bells td{padding:3px 0;vertical-align:middle}#extra #bells td:first-child{width:61%}#extra #bells button{width:auto;min-width:54px;margin:2px;padding:4px 7px;font-size:18px}#bells strong{font-size:27px}
 #ring{position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;z-index:8;text-align:center;font-size:30px}#ring div{font:bold 130px Arial}#ring button{margin-top:40px;font-size:44px;font-weight:bold;padding:26px 60px;background:#000;color:#fff}
 #flash{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;z-index:9}
@@ -40,9 +49,14 @@ setTimeout(function(){f.parentNode.removeChild(f)},500)}
 
 # Replaces the simulated radio. Commands go to radio.sh through localStorage and
 # its answers come back as radio.js; "stamp" pairs an answer with its command.
-RADIO_JS = '''var names=__NAMES__,regions=__REGIONS__,groups=__GROUPS__,group=__GROUP__;
-if(!(idx>=0&&idx<names.length))idx=0;
-var audio=null,sent=0,polls=0,volTimer=null,mode='';
+RADIO_JS = '''var names=__NAMES__,regions=__REGIONS__,groups=__GROUPS__,group=__GROUP__,verifiedCount=__VERIFIED_COUNT__;
+// Migrate the v0.4.0 station number once. Store the name across future reorders.
+var savedStation=get('stationName','');
+idx=savedStation?names.indexOf(savedStation):[10].indexOf(idx);
+if(idx<0||idx>=names.length)idx=0;
+if(!savedStation)put('stationName',names[idx]);
+var audio=null,sent=0,polls=0,volTimer=null,mode='',plays=stationOrder('msStationPlays');
+idx=plays.initial(names,idx);
 function radioStatus(state,i,stamp){audio={state:state,idx:i,stamp:stamp}}
 function radioText(){
 if(!mode)return '已停止';
@@ -51,38 +65,83 @@ return {connecting:'連線中…',playing:'播放中',testing:'喇叭測試中',
 function radio(){
 readRadio.shown=mode+radioText();
 var on=mode&&audio&&audio.stamp===sent&&(audio.state==='playing'||audio.state==='testing'),s='',i;
-id('station').innerHTML=names[idx];
-id('state').innerHTML=groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
+id('station').innerHTML=(plays.starred(names[idx])?'★ ':'')+names[idx];
+id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
 for(i=0;i<17;i++)s+='<i style="height:'+(on?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';
 id('bars').innerHTML=s;id('fill').style.width=vol+'%';id('vol').innerHTML=vol+'%'}
 function send(a,v){sent=+new Date();polls=0;mode=a==='stop'?'':a;put('radio',a+','+idx+','+(v===undefined?vol:v)+','+sent);radio()}
 function toggle(){playing=!playing;send(playing?'play':'stop')}
-function testSound(){playing=false;send('test');home()}
+var previewVoice=null;
+function testSound(){
+playing=false;
+if(location.protocol==='http:'||location.protocol==='https:'){
+ if(previewVoice)previewVoice.pause();
+ previewVoice=new Audio('test.mp3');
+ previewVoice.volume=vol/100;
+ previewVoice.onerror=function(){id('state').innerHTML='測試音檔播放失敗'};
+ previewVoice.onended=function(){radio()};
+ home();id('state').innerHTML='喇叭測試中';
+ previewVoice.play();return}
+send('test');home()}
 function hear(k){playing=false;send(k,bell[1])}
+// Use the rendered width so this also works with the clock's scaled layout.
+(function(){
+ var slider=id('volumeTouch'),dragging=false;
+ function move(e){
+  if(!dragging)return;
+  e.preventDefault();
+  var x=(e.touches?e.touches[0]:e).clientX,r=id('meter').getBoundingClientRect();
+  var next=Math.max(0,Math.min(100,Math.round(100*(x-r.left)/(r.right-r.left))));
+  if(next!==vol)volume(next-vol)
+ }
+ function start(e){dragging=true;move(e)}
+ function end(){dragging=false}
+ slider.addEventListener('touchstart',start,false);
+ slider.addEventListener('touchmove',move,false);
+ slider.addEventListener('touchend',end,false);
+ slider.addEventListener('touchcancel',end,false);
+ slider.addEventListener('mousedown',start,false);
+ document.addEventListener('mousemove',move,false);
+ document.addEventListener('mouseup',end,false)
+})();
 function volume(n){vol=Math.min(100,Math.max(0,vol+n));put('vol',vol);radio();
 // Same stamp as the running station: radio.sh then only changes the volume.
 if(playing){clearTimeout(volTimer);volTimer=setTimeout(function(){if(playing)put('radio','play,'+idx+','+vol+','+sent)},300)}}
-function change(n){idx=(idx+n+names.length)%names.length;put('station',idx);if(playing)send('play');else radio()}
-function choose(i){idx=i;put('station',idx);playing=true;send('play');home()}
+function change(n){idx=plays.step(names,idx,n);put('stationName',names[idx]);if(playing)send('play');else radio()}
+function choose(i){idx=i;put('stationName',names[idx]);playing=true;send('play');home()}
 function readRadio(first){
 var s=document.createElement('script');
 s.onload=s.onerror=function(){
 s.parentNode.removeChild(s);
-if(first&&!sent&&audio&&/connecting|playing|retry/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
+if(first&&!sent&&audio&&names[audio.idx]&&/connecting|playing|retry/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
+if(mode==='play'&&playing&&audio&&audio.state==='playing'&&audio.stamp===sent&&audio.idx===idx)plays.played(names[idx],sent);
 if(mode&&audio&&audio.stamp===sent&&/stopped|failed/.test(audio.state)){playing=false;if(audio.state==='stopped')mode=''}
 if(mode+radioText()!==readRadio.shown)radio()};
 s.src='radio.js?'+(+new Date());document.body.appendChild(s)}
 function pollRadio(){
 if(!mode||(audio&&audio.stamp===sent&&audio.state==='failed'))return;
 polls++;if(polls<30||polls%5===0)readRadio()}
-function stations(g){
-if(g===undefined)g=group[idx];
-var s='<h2>選擇電台</h2><p id="tabs">',i,n=0;
+function starStation(i,g,offset){
+plays.toggleStar(names[i]);radio();stations(g,offset)}
+function stations(g,offset){
+var ranked=plays.rank(names),hasTop=groups.length>1&&ranked.frequent.length;
+if(g===undefined||g===-2&&!ranked.favorites.length)g=ranked.favorites.length?-2:hasTop?-1:group[idx];
+offset=offset||0;
+if(offset>=ranked.favorites.length)offset=Math.max(0,offset-6);
+var s='<h2>選擇電台</h2><p id="tabs">',i,j,n=0,order=g===-2?ranked.favorites.slice(offset,offset+6):g===-1?ranked.frequent:ranked.order;
+if(ranked.favorites.length)s+='<button class="'+(g===-2?'on':'')+'" onclick="stations(-2)">★ 收藏</button>';
+if(hasTop)s+='<button class="'+(g===-1?'on':'')+'" onclick="stations(-1)">常聽</button>';
 for(i=0;i<groups.length;i++)s+='<button class="'+(i===g?'on':'')+'" onclick="stations('+i+')">'+groups[i]+'</button>';
 s+='</p><table><tr>';
-for(i=0;i<names.length;i++)if(group[i]===g){if(n&&n%2===0)s+='</tr><tr>';n++;s+='<td><button class="'+(i===idx?'on':'')+'" onclick="choose('+i+')">'+(regions[i]?regions[i]+' · ':'')+names[i]+'</button></td>'}
-page(s+(n%2?'<td></td>':'')+'</tr></table><p>點選電台就會開始播放。</p><button onclick="testSound()">測試喇叭（男聲）</button>')}
+for(j=0;j<order.length;j++){
+i=order[j];if(g>=0&&group[i]!==g)continue;
+if(n&&n%2===0)s+='</tr><tr>';n++;
+s+='<td><button class="star" aria-label="'+(plays.starred(names[i])?'取消收藏':'加入收藏')+'" onclick="starStation('+i+','+g+','+offset+')">'+(plays.starred(names[i])?'★':'☆')+'</button><button class="tune '+(i===idx?'on':'')+'" onclick="choose('+i+')">'+(regions[i]?regions[i]+' · ':'')+names[i]+(i>=verifiedCount?'<br><small>待驗證</small>':'')+'</button></td>'}
+s+=(n%2?'<td></td>':'')+'</tr></table>';
+if(g===-2&&offset)s+='<button onclick="stations(-2,'+(offset-6)+')">上一頁</button>';
+if(g===-2&&offset+6<ranked.favorites.length)s+='<button onclick="stations(-2,'+(offset+6)+')">下一頁</button>';
+page(s+'<p>點 ☆ 收藏，點台名播放。收藏台優先。</p><button onclick="testSound()">測試喇叭（女生）</button>')}
 '''
 
 # Alarm settings are kept as one string that radio.sh reads and rings by itself, see
@@ -96,7 +155,7 @@ function pick(i,at,c,label){return '<button class="'+(bell[i].charAt(at)===c?'on
 function sounds(i,at){return pick(i,at,'b','鳥叫')+pick(i,at,'i','蟲鳴')}
 function showBell(){
 var s=[],i;for(i=2;i<5;i++)if(bell[i].charAt(5)==='1')s.push(bell[i].substring(0,2)+':'+bell[i].substring(2,4));
-s.sort();id('bell').innerHTML=icon('bell',26)+' '+(s.length?s[0]+(s.length>1?' 等'+s.length+'個':''):bell[0].charAt(0)!=='0'?'整點報時':'鬧鐘')}
+s.sort();id('bell').innerHTML=icon('bell',13)+' '+(s.length?s[0]+(s.length>1?' 等'+s.length+'個':''):bell[0].charAt(0)!=='0'?'整點報時':'鬧鐘')}
 function alarms(){
 var s='<h2>鬧鐘</h2><table id="bells"><tr><td colspan="2">整點報時 '+pick(0,0,'0','關')+pick(0,0,'1','7–22 時')+pick(0,0,'2','全天')+' '+sounds(0,1)+'</td></tr>',i,on;
 for(i=2;i<5;i++){on=bell[i].charAt(5)==='1';
@@ -130,11 +189,11 @@ BATTERY_JS = '''var battSeen=0;
 function battery(n,charging,t){
 if(Math.abs(+new Date()/1000-t)>9000)return;
 battSeen=t;
-id('battery').innerHTML='<span style="display:inline-block;position:relative">'+icon('battery',38)+'<i style="position:absolute;left:4px;top:12px;height:14px;width:'+Math.round(25*n/100)+'px;background:black"></i></span>';
+id('battery').innerHTML=icon('battery',24)+'<i style="width:'+Math.round(15*n/100)+'px"></i>';
 id('level').innerHTML=(charging?'充電 ':'')+n+'%'}
 function readBattery(){
 var s=document.createElement('script'),old=id('battjs');if(old)old.parentNode.removeChild(old);
-if(battSeen&&Math.abs(+new Date()/1000-battSeen)>9000){battSeen=0;id('battery').innerHTML=icon('battery',38);id('level').innerHTML='電量讀取失敗'}
+if(battSeen&&Math.abs(+new Date()/1000-battSeen)>9000){battSeen=0;id('battery').innerHTML=icon('battery',24);id('level').innerHTML='電量讀取失敗'}
 s.onload=s.onerror=function(){if(!battSeen)id('level').innerHTML='電量讀取失敗'};s.id='battjs';s.src='battery.js?'+(+new Date());document.body.appendChild(s)}
 '''
 
@@ -181,6 +240,17 @@ def speaker_icon(waves, plus):
     return drawn((62, 40), paint, invert=True)
 
 
+def wifi_icon(level):
+    def paint(d):
+        for n, r in enumerate((44, 78, 112), 1):
+            d.arc((100-r, 150-r, 100+r, 150+r), 225, 315,
+                  fill=0 if n <= level else 195, width=19)
+        d.ellipse((87, 137, 113, 163), fill=0)
+        if level == 0:
+            d.line((32, 28, 168, 164), fill=0, width=14)
+    return drawn((50, 50), paint)
+
+
 def bell_icon():
     def paint(d):
         d.ellipse([88, 8, 112, 32], fill=0)
@@ -208,7 +278,8 @@ def main():
     html = bt.read('kindle.html')
     # Use the Kindle's own clock; the server version corrects it from the build time.
     html = swap(html, 'diff=boot.stamp*1000-base', 'diff=0')
-    html = swap(html, '免越獄主畫面', '開機主畫面')
+    html = swap(html, '<br>免越獄主畫面',
+                """ <button id="wifi" class="bare" style="vertical-align:middle" onclick="put('wifi',+new Date())">Wi-Fi ?</button>""")
     start, end = html.index('function ping(k){'), html.index('function get(k,f)')
     html = html[:start] + 'function ping(k){}\n' + html[end:]
     start, end = html.index('function refresh(){'), html.index('id("battery").innerHTML')
@@ -225,35 +296,65 @@ def main():
     html = swap(html, 'setInterval(tick,10000)', 'fit();setTimeout(function(){fit();flash()},2000);setInterval(flash,3600000);setInterval(tick,10000)')
     html = swap(html, '.flip{-webkit-animation:turn .45s ease-out}', CLEAR_CSS)
     stations = json.loads(bt.read('kindle_app/stations.json'))
+    verified_count = len(stations)
+    stations.extend(json.loads(bt.read('kindle_app/stations_pending.json')))
     groups = list(dict.fromkeys(s['group'] for s in stations))
-    js = RADIO_JS + ALARM_JS
-    for key, value in (('__NAMES__', [s['name'] for s in stations]), ('__REGIONS__', [s['region'] for s in stations]),
+    js = bt.read('station_order.js') + '\n' + RADIO_JS + ALARM_JS
+    for key, value in (('__VERIFIED_COUNT__', verified_count), ('__NAMES__', [s['name'] for s in stations]), ('__REGIONS__', [s['region'] for s in stations]),
                        ('__GROUPS__', groups), ('__GROUP__', [groups.index(s['group']) for s in stations])):
         js = swap(js, key, json.dumps(value, ensure_ascii=False))
     start = html.index("var names=['")
     html = html[:start] + js + html[html.index('</script>', start):]
     html = swap(html, 'onclick="playing=!playing;radio()"', 'onclick="toggle()"')
     html = swap(html, "radio();ping('ready');", "radio();readRadio(true);setInterval(pollRadio,2000);showBell();checkBell();setInterval(checkBell,2000);")
+    html = swap(html, '<span id="meter"><b id="fill"></b></span>',
+                '<span id="volumeTouch"><span id="meter"><b id="fill"></b></span></span>')
+    html = swap(html, '#meter{width:210px;height:16px;margin:0 10px}', """
+#volumeTouch{display:inline-block;vertical-align:middle;padding:20px 22px;touch-action:none}
+#meter{width:186px;height:12px;margin:0;display:block;overflow:visible}
+#fill{position:relative;overflow:visible}
+#fill:after{content:"";position:absolute;right:-18px;top:-13px;width:30px;height:30px;
+ border:3px solid white;border-radius:50%;background:black;box-shadow:0 0 0 2px black}""")
     html = swap(html, '<div>音量 <button class="bare" onclick="volume(-5)">−</button>',
                 '<div><button class="on vb" onclick="volume(-5)"><img alt="小聲" width="62" height="40" id="soft"></button>')
     html = swap(html, '<button class="bare" onclick="volume(5)">＋</button>',
                 '<button class="on vb" onclick="volume(5)"><img alt="大聲" width="62" height="40" id="loud"></button>')
-    html = swap(html, '<td id="date" onclick="agenda()"></td>',
-                '<td><div id="date" onclick="agenda()"></div><button id="bell" onclick="alarms()"></button></td>')
+    html = swap(html, 'width:70%;text-align:left', 'width:53%;text-align:left')
+    html = swap(html, '<button onclick="stations()">☰ 選台</button>',
+                '<button id="bell" onclick="alarms()"></button><button onclick="stations()">☰ 選台</button>')
     html = swap(html, '<span id="battery"></span> 電量未知', '<span id="battery"></span> <span id="level">讀取中</span>')
     html = swap(html, 'id("battery").innerHTML=icon("battery",38);',
-                BATTERY_JS + 'id("soft").src=icons.softer;id("loud").src=icons.louder;id("battery").innerHTML=icon("battery",38);readBattery();setInterval(readBattery,60000);')
+                BATTERY_JS + 'id("soft").src=icons.softer;id("loud").src=icons.louder;id("battery").innerHTML=icon("battery",24);readBattery();setInterval(readBattery,60000);')
     # Larger calendar (as in the v.0.1.10 layout), paid for with a smaller clock.
     html = swap(html, '#grid td{height:30px;font-size:23px}', '#grid td{height:38px;font-size:27px}')
     html = swap(html, '#grid th{font-size:17px;height:26px}', '#grid th{font-size:20px;height:28px}')
     html = swap(html, '#grid span{display:inline-block;width:30px;line-height:30px;',
                 '#grid span{display:inline-block;width:36px;line-height:36px;')
     html = swap(html, 'font:bold 102px Arial;letter-spacing:-3px', 'font:bold 78px Arial;letter-spacing:-2px')
+    html = swap(html, '<td style="width:66%" onclick="zoomPage(\'clock\')">',
+                '<td style="width:57%" onclick="zoomPage(\'clock\')">')
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
-    html = swap(html, 'v.0.2.0', 'v.0.4.0')
+    html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
+    html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
+    html = swap(html, 'v.0.2.0', 'v.0.4.6')
+    html = swap(html, 'function readBattery(){', """
+function wifiStatus(n,t){
+ if(Math.abs(+new Date()/1000-t)>120)n=-1;
+ id('wifi').innerHTML=icon('wifi'+(n<0?0:n),24)+' Wi-Fi'+(n<0?' ?':'');
+}
+function readWifi(){
+ var s=document.createElement('script');
+ s.src='wifi.js?'+(+new Date());
+ s.onload=function(){if(s.parentNode)s.parentNode.removeChild(s)};
+ s.onerror=function(){wifiStatus(-1,0);s.onload()};
+ document.body.appendChild(s)
+}
+readWifi();setInterval(readWifi,30000);
+function readBattery(){""")
     html = swap(html, '__BOOT__', json.dumps(boot, ensure_ascii=False))
     html = swap(html, '__ICONS__', json.dumps(dict(json.loads(bt.icons), logo=bold_logo(), bell=bell_icon(),
-                                                     softer=speaker_icon(1, False), louder=speaker_icon(3, True))))
+                                                     softer=speaker_icon(1, False), louder=speaker_icon(3, True),
+                                                     **{'wifi'+str(i): wifi_icon(i) for i in range(4)})))
 
     app = OUT / 'meishan'
     app.mkdir(parents=True, exist_ok=True)
@@ -264,7 +365,7 @@ def main():
         (target / name).write_text(script, encoding='utf8', newline='\n')
     # One address per line, in the same order as the names on the page.
     (app / 'stations.txt').write_text(''.join(s['url'] + '\n' for s in stations), encoding='ascii', newline='\n')
-    shutil.copyfile('kindle_app/test-voice.mp3', app / 'test.mp3')
+    shutil.copyfile('ClockTest.mp3', app / 'test.mp3')
     for name in ('birds', 'insects', 'birds-short', 'insects-short'):
         shutil.copyfile(f'kindle_app/{name}.mp3', app / f'{name}.mp3')
     print('built', app / 'index.html', (app / 'index.html').stat().st_size, 'bytes')
