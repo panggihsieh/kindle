@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh-TW"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>梅山日曆電台</title>
 <style>
-*{box-sizing:border-box;-webkit-box-sizing:border-box}body{margin:0;color:#000;background:white;font:20px Arial,sans-serif;text-align:center}#app{width:580px;margin:auto;padding:0 10px}button,select,input{font:inherit;color:#000;background:white;border:1px solid #000;padding:4px 9px;min-height:38px;border-radius:5px}button{cursor:pointer}button:active,.on{background:black;color:white}.bare{border:0;padding:0 4px}table{width:100%;table-layout:fixed;border-collapse:collapse}td,th{padding:0}#head{border-bottom:3px solid;height:50px}#head td:first-child{text-align:left;width:30%}#head td:last-child{text-align:right;width:30%;font-size:13px}#logo{width:100%;font-size:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clock{padding:10px 0;border-bottom:1px solid}#time{white-space:nowrap;font:bold 102px Arial;letter-spacing:-3px}#time b{display:inline-block;position:relative;background:#111;color:white;width:.72em;line-height:1.04em;margin:0 2px;border-radius:7px}#time i{position:absolute;top:50%;left:0;width:100%;border-top:2px solid black}#date{font-weight:bold;line-height:1.6}small{font-size:16px;font-weight:normal}
+*{box-sizing:border-box;-webkit-box-sizing:border-box}body{margin:0;color:#000;background:white;font:20px Arial,sans-serif;text-align:center}#app{width:580px;margin:auto;padding:0 10px}button,select,input{font:inherit;color:#000;background:white;border:1px solid #000;padding:4px 9px;min-height:38px;border-radius:5px}button{cursor:pointer}button:active,.on{background:black;color:white}.bare{border:0;padding:0 4px}table{width:100%;table-layout:fixed;border-collapse:collapse}td,th{padding:0}#head{border-bottom:3px solid;height:50px}#head td:first-child{text-align:left;width:30%}#head td:last-child{text-align:right;width:30%;font-size:13px}#logo{width:100%;font-size:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clock{padding:10px 0;border-bottom:1px solid}#time{white-space:nowrap;font:bold 102px Arial;letter-spacing:-3px}#time b{display:inline-block;position:relative;background:#111;color:white;width:.72em;line-height:1.04em;margin:0 2px;border-radius:7px}#time em{font-style:normal}#time i{position:absolute;top:50%;left:0;width:100%;border-top:2px solid black}#date{font-weight:bold;line-height:1.6}small{font-size:16px;font-weight:normal}
 @-webkit-keyframes turn{0%{-webkit-transform:scaleY(.3)}100%{-webkit-transform:scaleY(1)}}.flip{-webkit-animation:turn .45s ease-out}
 #cal{border-bottom:3px solid;padding:4px 0}#grid td{height:30px;font-size:23px}#grid th{font-size:17px;height:26px}#grid span{display:inline-block;width:30px;line-height:30px;border-radius:50%}#nav{font-weight:bold;font-size:23px}#nav td:first-child,#nav td:last-child{width:15%}#nav button{width:100%}
 #ym b{display:inline-block;vertical-align:middle;border-radius:50%;background:black;color:white;text-align:center}#grid th.today{font-size:30px;line-height:1.1;font-weight:bold}#ym b,#grid span.on{font-size:36px;font-weight:bold;width:48px;line-height:48px}
@@ -9,22 +9,22 @@
 #clock #date span{font-size:.68em;vertical-align:middle}
 #clock #date b{display:block;font-size:42px;line-height:1.1;margin-top:3px}
 #solar{display:none}
-/* Tapping the clock hides the calendar. Below the title, the clock then gets half of the
-   screen, the radio and the weather a quarter each; fit() shares out the height. */
-.full #clock table,.full #clock tbody,.full #clock tr,.full #clock td{display:block;width:100%!important}
-.full #time{font-size:186px;line-height:1.04em;margin:11px 0 14px;-webkit-transform:scale(1,1.12);transform:scale(1,1.12)}
-.full #time b{width:.65em}
+/* Tapping the clock hides the calendar. Below the title, the clock then gets three fifths of
+   the screen, the radio and the weather a fifth each; fit() sizes the clock to match. */
+.full #clock{overflow:hidden}.full #clock table,.full #clock tbody,.full #clock tr,.full #clock td{display:block;width:100%!important}
+.full #time{font-size:186px;line-height:.84em;-webkit-transform-origin:50% 0;transform-origin:50% 0}
+.full #time b{width:.63em;line-height:.77em;padding-bottom:.07em;vertical-align:top}.full #time em{display:inline-block;width:.24em;margin:0 -.01em;text-indent:-.03em;vertical-align:top}
 .full #clock #date{font-size:36px;line-height:1.15}
-.full #clock #date span{left:0!important}
-.full #clock #date b{display:inline;font-size:50px;margin:0 0 0 12px}
-.full #clock #date #solar{display:block;font-size:50px}
+.full #clock #date span{left:0!important}.full #clock #date span span{font-size:1em}
+.full #clock #date b{display:inline;font-size:1.39em;margin:0 0 0 12px}
+.full #clock #date #solar{display:block;font-size:1.39em}
 /* Round wall clock: dial on the left, dates on the right. */
 #dial{display:none;width:325px;height:325px;vertical-align:middle}.round #dial{display:inline-block}.round #time{display:none}
 .round #clock table{display:table}.round #clock tbody{display:table-row-group}.round #clock tr{display:table-row}
 .round #clock td{display:table-cell;width:57%!important;vertical-align:middle}.round #clock #date{width:43%!important;font-size:28px}
-.round #clock #date #solar{white-space:normal;font-size:54px;margin-bottom:12px}.round #clock #date b{display:block;font-size:62px;margin:6px 0 0}
-.full #music td:first-child{width:52%!important}
-.full #forecast td{font-size:20px;line-height:1.3}.full #forecast strong{font-size:23px}
+.round #clock #date #solar{white-space:normal;font-size:1.93em;margin-bottom:12px}.round #clock #date b{display:block;font-size:2.21em;margin:6px 0 0}
+.full #music,.full #weather{line-height:1.2}.full #music td:first-child{width:52%!important}
+.full #forecast td{font-size:20px;line-height:1.25}.full #forecast strong{font-size:23px}
 </style>
 <div id="app">
 <table id="head"><tr><td><button class="bare" onclick="home()"><span id="battery"></span> 電量未知</button></td><td><button id="logo" class="bare" onclick="settings()">大南五甲邦基師</button></td><td>v.0.2.0<br>免越獄主畫面</td></tr></table>
@@ -65,7 +65,7 @@ id('grid').innerHTML=s+'</table>'}
 function step(n){month+=n;draw();ping('calendar')}
 function tick(){
 var d=now(),date=iso(d),h=d.getUTCHours(),t=pad(get('hours','24')==='12'?h%12||12:h)+':'+pad(d.getUTCMinutes()),s='',i;
-if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?':':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t;dial()}
+if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?'<em>:</em>':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t;dial()}
 if(last!==date){month=0;last=date;draw();weather()}
 var dateKey=date+get('lunar','1');
 if(id('date')._key===dateKey)return;

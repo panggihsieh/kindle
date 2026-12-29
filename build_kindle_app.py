@@ -217,32 +217,53 @@ FIT_JS = '''var stationHeight=0,refit=0,onKindle=location.protocol==='file:',scr
 function windowSize(){return [Math.min(window.innerWidth||600,onKindle&&screen.width||9999),window.innerHeight||770]}
 function settle(){if(onKindle)screenSize=windowSize()}
 // Positions for looking into layout problems over USB: the first four and the latest ones.
-function noteLayout(z){
+function noteLayout(z,need){
 if(!onKindle)return;
 try{
 var a=id('app').getBoundingClientRect(),t=id('time').getElementsByTagName('b'),b=document.body,s;
-s=[view||id('app').className||'home',window.innerWidth,window.innerHeight,screen.width,b.clientWidth,b.scrollWidth,window.pageXOffset,Math.round(a.left),Math.round(a.right),t.length?Math.round(t[0].getBoundingClientRect().left):'',t.length?Math.round(t[3].getBoundingClientRect().right):'',Math.round(z*1000)].join(' ');
+s=[view||id('app').className||'home',window.innerWidth,window.innerHeight,screen.width,b.clientWidth,b.scrollWidth,window.pageXOffset,Math.round(a.left),Math.round(a.right),t.length?Math.round(t[0].getBoundingClientRect().left):'',t.length?Math.round(t[3].getBoundingClientRect().right):'',Math.round(z*1000),t.length?Math.round(t[0].getBoundingClientRect().top):'',t.length?Math.round(t[0].getBoundingClientRect().bottom):'',Math.round(id('music').getBoundingClientRect().top),Math.round(id('weather').getBoundingClientRect().top),need[1]||'',need[2]||''].join(' ');
 if(s===layouts[layouts.length-1])return;
 layouts.push(s);if(layouts.length>16)layouts.splice(4,1);
 localStorage.setItem('mslayout',layouts.join('|'))
 }catch(e){}}
+// Sizes the enlarged clock for a height; 0 removes the sizes again.
+function sizeClock(height){
+var time=id('time'),date=id('date'),dial=id('dial'),b=time.getElementsByTagName('b'),size,x,y;
+time.style.height=time.style.webkitTransform=time.style.transform=date.style.fontSize=dial.style.width=dial.style.height='';
+if(!height)return;
+if(get('round','0')==='1'){
+size=Math.max(200,Math.min(height-24,Math.floor(id('clock').offsetWidth*.57)-8));
+dial.style.width=dial.style.height=size+'px';size=Math.floor(28*size/325)
+}else size=Math.floor(36*height*.24/date.offsetHeight);
+// The date must stay on its lines, whatever the month is called.
+for(date.style.fontSize=size+'px';size>18&&date.scrollWidth>date.clientWidth;date.style.fontSize=size+'px')size--;
+if(b.length<4||!b[0].offsetHeight)return;
+// The digits fill the width and the height that is left above the date.
+y=Math.max(b[0].offsetHeight,height-date.offsetHeight-26);
+x=Math.min(2,(time.offsetWidth-2)/(b[3].offsetLeft+b[3].offsetWidth-b[0].offsetLeft));
+time.style.height=y+8+'px';
+time.style.webkitTransform=time.style.transform='scale('+x.toFixed(3)+','+(y/b[0].offsetHeight).toFixed(3)+')'}
 function fit(){
 var a=id('app'),size=screenSize||windowSize(),w=size[0]-4,h=size[1]-4,z;
 a.style.zoom=1;a.style.width='580px';
-var parts=['clock','music','weather'],base=[[5,5],[7,7],[5,0]],need=[],sum=0,room,share,i;
+var parts=['clock','music','weather'],base=[[5,5],[7,7],[5,0]],need=[],share,rest,room,i;
+sizeClock(0);
 for(i=0;i<3;i++)id(parts[i]).style.padding='';
 z=Math.max(.6,Math.min(1,w/580,h/a.offsetHeight));
 if(full&&!view){
-// Half for the clock, a quarter each for the radio and the weather. A part that needs more
-// than its share takes it from the others, so nothing is cut off.
-for(i=0;i<3;i++)sum+=need[i]=id(parts[i]).offsetHeight;
-room=Math.floor(h/z)-(a.offsetHeight-sum);
-if(room>sum){
-share=[0,Math.max(need[1],Math.floor(room/4)),Math.max(need[2],Math.floor(room/4))];
+// Three fifths for the clock, one fifth each for the radio and the weather. The page gets
+// a little smaller if one of these two needs more than its fifth.
+rest=a.offsetHeight;
+for(i=0;i<3;i++)rest-=need[i]=id(parts[i]).offsetHeight;
+z=Math.max(.6,Math.min(1,w/580,h/(rest+5*Math.max(need[1],need[2]))));
+room=Math.floor(h/z)-rest;
+share=[0,Math.max(need[1],Math.floor(room/5)),Math.max(need[2],Math.floor(room/5))];
 share[0]=room-share[1]-share[2];
-if(share[0]<need[0]){share[0]=need[0];share[1]=need[1]+Math.floor((room-sum)/2);share[2]=need[2]+Math.floor((room-sum)/2)}
-for(i=0;i<3;i++){sum=(share[i]-need[i])/2;id(parts[i]).style.padding=Math.floor(base[i][0]+sum)+'px 0 '+Math.floor(base[i][1]+sum)+'px'}}}
-a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';window.scrollTo(0,0);noteLayout(z)}
+// Never wider than the window while measuring: the Kindle would change its window size.
+a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';
+sizeClock(share[0]);need[0]=id('clock').offsetHeight;
+for(i=0;i<3;i++){room=Math.max(-base[i][1],(share[i]-need[i])/2);id(parts[i]).style.padding=Math.floor(base[i][0]+room)+'px 0 '+Math.floor(base[i][1]+room)+'px'}}
+a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';window.scrollTo(0,0);noteLayout(z,need)}
 '''
 
 # battery.sh writes battery.js, which calls battery(level, charging, unix time).
@@ -444,7 +465,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.3')
+    html = swap(html, 'v.0.2.0', 'v.0.5.4')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
