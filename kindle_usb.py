@@ -20,8 +20,10 @@ BACKUPS = Path.home() / 'KindleBackups'
 FIRMWARE = 'Kindle 5.3.7.3 (271528 002)'
 FILES = ['meishan/' + name for name in (
     'battery.sh', 'birds-short.mp3', 'birds.mp3', 'config.xml', 'insects-short.mp3',
-    'insects.mp3', 'radio.sh', 'restart_watch.sh', 'stations.txt', 'test.mp3', 'index.html'
+    'insects.mp3', 'radio-stream', 'radio.sh', 'restart_watch.sh', 'stations.txt', 'test.mp3', 'index.html'
 )] + ['emergency.sh']
+# Added in v.0.4.9: a Kindle with an older version does not have it yet.
+NEW = {'meishan/radio-stream'}
 SOURCES = ['build_kindle_app.py', 'build_touch.py', 'clock_icons.py', 'kindle.html', 'station_order.js',
            'cities.json', 'LXGWWenKaiTC-Medium.ttf', 'kindle_app/stations.json', 'kindle_app/stations_pending.json',
            'ClockTest.mp3'] + [
@@ -36,6 +38,10 @@ def digest(path):
 
 def signature(root, paths):
     return hashlib.sha256(''.join(digest(root / p) for p in paths).encode()).hexdigest()
+
+
+def installed(root):
+    return [name for name in FILES if name not in NEW or os.path.lexists(root / name)]
 
 
 def description(root):
@@ -83,7 +89,7 @@ def devices():
 
 
 def check_layout(root):
-    for name in ['meishan', 'system', 'system/version.txt', *FILES]:
+    for name in ['meishan', 'system', 'system/version.txt', *installed(root)]:
         path = root / name
         info = path.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
@@ -129,7 +135,7 @@ def status(drives=None):
             result['device'] = dict(drive=root.drive, firmware=FIRMWARE, **description(root))
             result['reason'] = blocked(root)
             if result['ready'] and not result['reason']:
-                key = f"{root}:{serial}:{signature(root, FILES)}:{saved['package']}"
+                key = f"{root}:{serial}:{signature(root, installed(root))}:{saved['package']}"
                 result['token'] = hashlib.sha256(key.encode()).hexdigest()
         except ValueError as exc:
             result['reason'] = str(exc)
@@ -170,7 +176,8 @@ def deploy(token):
     backup = BACKUPS / dt.datetime.now().strftime('K5-update-%Y%m%d-%H%M%S-%f')
     (backup / 'meishan').mkdir(parents=True)
     hashes = []
-    for name in FILES:
+    before = installed(root)
+    for name in before:
         copy_verified(root / name, backup / name)
         hashes.append(f'{digest(backup / name)}  {name}')
     (backup / 'SHA256.txt').write_text('\n'.join(hashes) + '\n', encoding='utf8')
@@ -181,7 +188,7 @@ def deploy(token):
         with staging_area(root, serial) as stage:
             for name in FILES:
                 copy_verified(DIST / name, stage / Path(name).name)
-            if status()['token'] != token or signature(root, FILES) != signature(backup, FILES):
+            if status()['token'] != token or installed(root) != before or signature(root, before) != signature(backup, before):
                 raise ValueError('裝置或程式在備份時已變更，已取消。')
             for name in FILES:
                 (stage / Path(name).name).replace(root / name)
@@ -199,7 +206,10 @@ def deploy(token):
             if (root, serial) not in devices():
                 raise OSError('裝置已離線')
             for name in reversed(changed):
-                copy_verified(backup / name, root / name)
+                if name in before:
+                    copy_verified(backup / name, root / name)
+                else:
+                    (root / name).unlink(missing_ok=True)
         except (OSError, ValueError):
             raise ValueError(f'無法完整復原，請勿重啟。請檢查備份 {backup}') from exc
         raise ValueError(f'上傳失敗，已還原原始檔案。備份位於 {backup}') from exc

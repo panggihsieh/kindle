@@ -17,6 +17,7 @@ DB="${2:-/mnt/us/.active_content_sandbox/meishan/resource/LocalStorage/file__0.l
 TMP="/tmp/meishan-radio"
 FIFO="${TMP}/pipe"
 GSTLOG="${TMP}/gst.log"
+STAT="${TMP}/stat"
 PCM="/proc/asound/card0/pcm0p/sub0/status"
 SPEAKER="/sys/devices/system/wm8962_codec_diags_volume/wm8962_codec_diags_volume0/wm8962_codec_diags_volume"
 HEADSET="/sys/devices/system/wm8962_headset/wm8962_headset0/wm8962_headset"
@@ -28,11 +29,26 @@ fi
 echo $$ > "${TMP}/pid"
 cp "${APP_DIR}/stations.txt" "${TMP}/stations" || exit 1
 cp "${APP_DIR}"/*.mp3 "${TMP}/"
+# Rust player (radio_stream/): limits memory and replaces curl plus the shell pipeline
+# below. If it cannot run on this system, the old way of playing is used.
+engine=""
+if [ -f "${APP_DIR}/radio-stream" ] ; then
+	cp "${APP_DIR}/radio-stream" "${TMP}/radio-stream" && chmod 755 "${TMP}/radio-stream" &&
+		{ "${TMP}/radio-stream" --check > "${TMP}/check" 2>/dev/null < /dev/null & }
+	# Never wait for ever: the alarms need this script too.
+	check_pid=$! waited=0
+	while kill -0 "${check_pid}" 2>/dev/null && [ "${waited}" -lt 8 ] ; do
+		sleep 1
+		waited=$((waited + 1))
+	done
+	kill -9 "${check_pid}" 2>/dev/null
+	[ "$(cat "${TMP}/check" 2>/dev/null)" != "ok" ] || engine="${TMP}/radio-stream"
+fi
 total="$(grep -c http "${TMP}/stations")"
 
 want="stop" station=0 volume=55 stamp=0          # want: stop, play or ring (a local sound)
 sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current sound
-source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP=""
+source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP="" frozen=""
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "${APP_DIR}/radio.log" ; }
 
@@ -43,6 +59,56 @@ report()
 		mv -f "${APP_DIR}/radio.new" "${APP_DIR}/radio.js" &&
 		reported="$1,${station},${stamp}"
 	log "$1 station=${station} volume=${level}"
+}
+
+# Seconds since the page last showed a sign of life (every 30 s while playing).
+page_age()
+{
+	beat="$(read_value msbeat)"
+	case "${beat}" in ''|*[!0-9]*) echo "?" ;; *) echo $(($(date +%s) - beat)) ;; esac
+}
+
+# Notes once when the page stops, and once when it is back.
+check_page()
+{
+	age="$(page_age)"
+	[ "${age}" != "?" ] || return
+	if [ "${age}" -gt 90 ] ; then
+		[ -z "${frozen}" ] || return
+		frozen=1
+		log_memory "page silent for ${age}s, front app $(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null), "
+	elif [ -n "${frozen}" ] ; then
+		frozen=""
+		log "page is back"
+	fi
+}
+
+# Keeps the last three logs in which a station was started. After a crash they show
+# what happened before it, even if the Kindle was restarted more than once.
+rotate_log()
+{
+	grep -q connecting "${APP_DIR}/radio.log" 2>/dev/null || return
+	for n in 2 1 ; do
+		[ ! -f "${APP_DIR}/radio.${n}.log" ] || mv -f "${APP_DIR}/radio.${n}.log" "${APP_DIR}/radio.$((n + 1)).log"
+	done
+	mv -f "${APP_DIR}/radio.log" "${APP_DIR}/radio.1.log"
+}
+
+# Logs the memory figures and writes them to the disk at once: in a crash, lines that
+# are still waiting in memory would be lost.
+log_memory()
+{
+	[ "$(wc -c < "${APP_DIR}/radio.log")" -lt 500000 ] || rotate_log
+	log "$1$(memory)"
+	sync
+}
+
+# Free memory, the clock page's memory and the player's own figures.
+memory()
+{
+	echo "memory $(awk '/^(MemTotal|MemFree|Buffers|Cached|Mapped|Active\(file\)|Inactive\(file\)):/ { printf "%s%sK ", $1, $2 }' /proc/meminfo)page:$(
+		awk '/^VmRSS/ { print $2 "K" }' "/proc/$(pidof mesquite | cut -d ' ' -f 1)/status" 2>/dev/null
+	) seen:$(page_age)s players:$(pidof curl gst-launch-0.10 | wc -w) load:$(cut -d ' ' -f 1 /proc/loadavg) $(cat "${STAT}" 2>/dev/null)"
 }
 
 # ---- Segmented (HLS) stations ----
@@ -156,6 +222,15 @@ start_player()
 {
 	stop_player
 	ticks=0 heard="" silent=0
+	rm -f "${STAT}"
+	if [ -n "${engine}" ] && [ "${want}" != "ring" ] ; then
+		url="$(sed -n "$((station + 1))p" "${TMP}/stations")"
+		scale=""
+		[ -w "${SPEAKER}" ] || scale="$((level / 100)).$(printf '%04d' $((level * level % 10000)))"
+		"${engine}" "${url}" "${STAT}" ${scale} < /dev/null > "${GSTLOG}" 2>&1 &
+		player_pid=$!
+		return
+	fi
 	rm -f "${FIFO}"
 	mkfifo "${FIFO}" 2>/dev/null || mknod "${FIFO}" p
 	if [ "${want}" = "ring" ] ; then
@@ -227,7 +302,8 @@ play_station()
 	fi
 	set_volume "${volume}"
 	report connecting
-	if [ -z "${DUMP}" ] && sed -n "$((station + 1))p" "${TMP}/stations" | grep -q m3u8 ; then
+	log_memory
+	if [ -z "${engine}${DUMP}" ] && sed -n "$((station + 1))p" "${TMP}/stations" | grep -q m3u8 ; then
 		go_idle
 		report failed
 		return
@@ -336,7 +412,9 @@ handle()
 
 # ---- Main loop ----
 
-echo "$(date '+%m-%d %H:%M:%S') ready, ${total} stations" > "${APP_DIR}/radio.log"
+rotate_log
+echo "$(date '+%m-%d %H:%M:%S') ready, ${total} stations, player ${engine:-shell}" > "${APP_DIR}/radio.log"
+log_memory
 pick_dump
 log "tool for segmented stations: ${DUMP:-none} (openssl: $(command -v openssl), perl: $(command -v perl))"
 # Never start by itself after a restart: skip the stored command and this minute.
@@ -448,7 +526,9 @@ while true ; do
 				reconnect=1
 				report playing
 			fi
-			[ "${ticks}" -ne 30 ] || log "still playing, load $(cut -d ' ' -f 1-3 /proc/loadavg)"
+			case "${ticks}" in 5|15|30) log_memory ;; esac
+			[ "$((ticks % 60))" -ne 0 ] || log_memory
+			[ "${ticks}" -lt 100 ] || [ "$((ticks % 30))" -ne 0 ] || [ "${want}" != "play" ] || check_page
 			continue
 		fi
 		silent=$((silent + 1))
@@ -466,8 +546,8 @@ while true ; do
 		case "${url}" in
 			https://jt.ximalaya.com/*.m4a\?*)
 				# Never wait on a downloader still blocked after decoder exit.
-				if [ -n "${player_pid}" ] && ! kill -0 "${source_pid}" 2>/dev/null &&
-				   wait "${player_pid}" && wait "${source_pid}"; then
+				if [ -n "${player_pid}" ] && { [ -n "${engine:-}" ] || ! kill -0 "${source_pid}" 2>/dev/null ; } &&
+				   wait "${player_pid}" && { [ -n "${engine:-}" ] || wait "${source_pid}" ; } ; then
 					player_pid="" source_pid=""
 					go_idle
 					report stopped

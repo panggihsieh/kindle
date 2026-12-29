@@ -124,10 +124,39 @@ python build_kindle_app.py
 | --- | --- |
 | [emergency.sh](kindle_app/emergency.sh) | 越獄程式每次開機以 root 執行它。登錄並啟動畫面，開啟背景程式 |
 | [radio.sh](kindle_app/radio.sh) | 播放電台、控制音量、準時響鈴。網頁只能選固定清單內的電台與固定指令 |
+| [radio-stream](kindle_app/radio-stream) | 編譯好的 Rust 播放模組，原始碼在 [radio_stream/](radio_stream/)。無法執行時，`radio.sh` 會改用原本的播放方式 |
 | [battery.sh](kindle_app/battery.sh)、[restart_watch.sh](kindle_app/restart_watch.sh) | 讀取電量、在日曆前景時防休眠、更新後自動重新啟動 |
 | [stations.json](kindle_app/stations.json) | 桌面選台和 Kindle 建置共用的正式清單 |
 | [stations_pending.json](kindle_app/stations_pending.json) | 桌面和 Kindle 均可選播，清單與播放狀態標示「待驗證」 |
 | [make_sounds.py](kindle_app/make_sounds.py) | 以程式合成鳥叫與蟲鳴，不使用錄音。重新產生才需要 numpy 與 ffmpeg |
+
+### 播放模組與當機紀錄
+
+v.0.4.9 起，電台由 Rust 模組下載並交給系統內建的 `gst-launch-0.10` 解碼。介面沒有改變，鬧鐘和測試音仍用原本的方式播放。使用者曾回報播放時畫面和聲音一起停住，**原因尚未證實**，這個版本用來降低負擔並留下紀錄，還沒有在實機驗收。
+
+- 下載緩衝依剩餘記憶體在 64 到 512 KB 之間調整。緩衝滿了就暫停下載。
+- 可用記憶體低於 10 MB 時不開始播放，連續 3 秒低於 6 MB 就停止播放。解碼器超過 48 MB 也會停止。這些門檻是估計值，請依實機紀錄調整 [main.rs](radio_stream/src/main.rs)。
+- 播放程式的優先順序低於畫面。記憶體用盡時，系統會優先結束播放程式。
+- 分段電台（HLS）不再用 `od`、`awk`、`sh` 逐位元組轉換。強制停止時，解碼器會一起結束。
+
+再次當機時，重新啟動後接上 USB，查看 `meishan/radio.log` 和 `radio.1.log` 到 `radio.3.log`（保留最近 3 次有開台的紀錄）。播放時每分鐘記一次：
+
+| 紀錄 | 判讀 |
+| --- | --- |
+| `MemFree` 與 `free=` 持續下降 | 記憶體不足。再看 `page:`（畫面）或 `decoder=`（解碼器）是誰在增加 |
+| `page silent`，但之後仍有新紀錄 | 只有畫面停住 |
+| 紀錄突然中斷，之前的數字都正常 | 較像驅動程式或系統卡死，播放模組無法解決 |
+
+修改原始碼後重新編譯：
+
+```powershell
+rustup target add armv7-unknown-linux-musleabi
+cd radio_stream
+cargo build --release --target armv7-unknown-linux-musleabi
+Copy-Item target/armv7-unknown-linux-musleabi/release/radio-stream ../kindle_app/radio-stream
+```
+
+`radio_stream/test_faults.py` 在 Linux 或 WSL 模擬斷線、錯誤網址、低記憶體和解碼器異常，用法是 `python3 test_faults.py <Linux 版執行檔>`。
 
 ### 防休眠與喚醒驗收
 

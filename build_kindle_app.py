@@ -138,7 +138,9 @@ if(mode+radioText()!==readRadio.shown)radio()};
 s.src='radio.js?'+(+new Date());document.body.appendChild(s)}
 function pollRadio(){
 if(!mode||(audio&&audio.stamp===sent&&audio.state==='failed'))return;
-polls++;if(polls<30||polls%5===0)readRadio()}
+polls++;if(polls<30||polls%5===0)readRadio();
+// A sign of life for radio.sh, so its log can tell a frozen page from a radio problem.
+if(polls%15===1)try{localStorage.setItem('msbeat',Math.round(+new Date()/1000))}catch(e){}}
 function starStation(i,g,offset){
 plays.toggleStar(names[i]);radio();stations(g,offset)}
 function stations(g,offset){
@@ -391,7 +393,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.4.8')
+    html = swap(html, 'v.0.2.0', 'v.0.4.9')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
@@ -427,6 +429,7 @@ function readBattery(){""")
     shutil.copyfile('ClockTest.mp3', app / 'test.mp3')
     for name in ('birds', 'insects', 'birds-short', 'insects-short'):
         shutil.copyfile(f'kindle_app/{name}.mp3', app / f'{name}.mp3')
+    shutil.copyfile('kindle_app/radio-stream', app / 'radio-stream')
     print('built', app / 'index.html', (app / 'index.html').stat().st_size, 'bytes')
 
 

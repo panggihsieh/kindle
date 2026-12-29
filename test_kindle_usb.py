@@ -46,6 +46,22 @@ class UpdateTests(unittest.TestCase):
         self.assertTrue((self.drive / 'meishan/restart').exists())
         self.assertFalse(usb.status()['token'])
 
+    def test_first_update_with_a_new_file(self):
+        new = self.drive / 'meishan/radio-stream'
+        new.unlink()
+        usb.deploy(usb.status()['token'])
+        self.assertEqual(usb.signature(self.drive, usb.FILES), usb.signature(self.dist, usb.FILES))
+
+    def test_failed_first_update_removes_the_new_file(self):
+        new = self.drive / 'meishan/radio-stream'
+        new.unlink()
+        before = usb.signature(self.drive, usb.installed(self.drive))
+        token = usb.status()['token']
+        with patch.object(Path, 'touch', side_effect=OSError), self.assertRaises(ValueError):
+            usb.deploy(token)
+        self.assertFalse(new.exists())
+        self.assertEqual(usb.signature(self.drive, usb.installed(self.drive)), before)
+
     def test_no_device_wrong_device_or_duplicate(self):
         for volumes in ([], [(self.drive, 43)], self.volumes * 2):
             with patch.object(usb, 'devices', return_value=volumes), self.assertRaises(ValueError):

@@ -1,0 +1,65 @@
+"""Local fault tests for radio-stream. Usage: faults.py <binary>"""
+import os, signal, socket, subprocess, sys, tempfile, threading, time
+BIN=sys.argv[1]; T=tempfile.mkdtemp(); hits={}
+def client(c):
+    try:
+        req=c.recv(4096).decode(); path=req.split()[1]; hits[path]=hits.get(path,0)+1; n=hits[path]
+        ok=b"HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\n"
+        if path=='/fast':                      # endless, as fast as we take it
+            c.sendall(ok+b"\r\n")
+            while True: c.sendall(b"a"*65536)
+        elif path=='/drop':                    # closes after 100 KB, three times, then a full file
+            if n<=3: c.sendall(ok+b"\r\n"+b"b"*100000)
+            else: c.sendall(ok+b"Content-Length: 50000\r\n\r\n"+b"c"*50000)
+        elif path=='/file': c.sendall(ok+b"Content-Length: 300000\r\n\r\n"+b"d"*300000)
+        elif path=='/chunk': c.sendall(ok+b"Transfer-Encoding: chunked\r\n\r\n"+b"3e8;x=1\r\n"+b"e"*1000+b"\r\n0\r\n\r\n")
+        elif path=='/404': c.sendall(b"HTTP/1.1 404 No\r\n\r\n")
+        elif path=='/html': c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>")
+        elif path=='/loop': c.sendall(b"HTTP/1.1 302 X\r\nLocation: /loop\r\n\r\n")
+        elif path=='/header':
+            c.sendall(b"HTTP/1.1 200 OK\r\nX: ")
+            for _ in range(100): c.sendall(b"y"*10000)
+        elif path=='/redir': c.sendall(b"HTTP/1.1 302 X\r\nLocation: file\r\n\r\n")
+    except OSError: pass
+    finally:
+        try: c.close()
+        except OSError: pass
+srv=socket.create_server(('127.0.0.1',0)); P=srv.getsockname()[1]
+def serve():
+    while True:
+        c,_=srv.accept(); threading.Thread(target=client,args=(c,),daemon=True).start()
+threading.Thread(target=serve,daemon=True).start()
+def script(name,body):
+    p=f'{T}/{name}'; open(p,'w').write('#!/bin/sh\n'+body+'\n'); os.chmod(p,0o755); return p
+SINK=script('sink','exec cat > "$OUT"'); SLOW=script('slow','exec sleep 100')
+CRASH=script('crash','head -c 5000 >/dev/null; exit 3')
+HOG=script('hog','exec python3 -c "import time;x=bytearray(80<<20);time.sleep(99)"')
+def meminfo(mb):
+    open(f'{T}/mem','w').write(f'MemFree: {mb*1024} kB\nBuffers: 0 kB\nCached: 0 kB\n')
+def start(path,dec,tag):
+    env=dict(os.environ,RADIO_DECODER=dec,OUT=f'{T}/{tag}.out',RADIO_MEMINFO=f'{T}/mem')
+    return subprocess.Popen([BIN,f'http://127.0.0.1:{P}{path}',f'{T}/{tag}.stat'],env=env,stderr=subprocess.PIPE,text=True)
+def rss(pid): return int([l for l in open(f'/proc/{pid}/status') if l.startswith('VmRSS')][0].split()[1])
+bad=[]
+def expect(name,cond,info=''):
+    print(('PASS ' if cond else 'FAIL ')+name,info); cond or bad.append(name)
+meminfo(100)
+runs={p:start(p,SINK,p[1:]) for p in ('/404','/html','/loop','/header','/file','/redir','/drop','/chunk')}
+crash=start('/fast',CRASH,'crash'); hog=start('/fast',HOG,'hog')
+for p,code in (('/404',1),('/html',1),('/loop',1),('/header',1),('/file',0),('/redir',0)):
+    r=runs[p]; err=r.communicate(timeout=30)[1]; expect(f'{p} exits {code}',r.returncode==code,err.strip().splitlines()[0])
+for t in ('file','redir'): expect(f'{t} complete',open(f'{T}/{t}.out','rb').read()==b'd'*300000)
+err=crash.communicate(timeout=20)[1]; expect('decoder crash exits 4',crash.returncode==4,err.strip())
+err=hog.communicate(timeout=20)[1]; expect('decoder using too much memory is stopped',hog.returncode==76,err.strip())
+s=start('/fast',SLOW,'slow'); time.sleep(3)
+a=rss(s.pid); expect('full buffer stays small',a<2500,f'{a} KB'); st=open(f'{T}/slow.stat').read(); print('  ',st.strip())
+meminfo(20); time.sleep(6); expect('limit shrinks to 128K at 20 MB','/128K' in open(f'{T}/slow.stat').read())
+meminfo(5); t=time.time(); err=s.communicate(timeout=20)[1]
+expect('stops when memory is critical',s.returncode==75,f'{err.strip()} after {time.time()-t:.0f}s')
+low=start('/fast',SINK,'low'); err=low.communicate(timeout=9)[1]; expect('does not start when memory is low',low.returncode==75,err.strip())
+meminfo(100); k=start('/fast',SLOW,'kill'); time.sleep(2)
+kids=subprocess.run(['pgrep','-P',str(k.pid)],capture_output=True,text=True).stdout.split(); k.send_signal(signal.SIGKILL); k.wait(); time.sleep(.5)
+expect('kill -9 leaves no decoder behind',kids and not any(os.path.exists(f'/proc/{c}') for c in kids),kids)
+r=runs['/drop']; err=r.communicate(timeout=40)[1]; expect('/drop reconnects and finishes',r.returncode==0 and os.path.getsize(f'{T}/drop.out')==350000,f"{r.returncode} {os.path.getsize(f'{T}/drop.out')} hits={hits['/drop']}")
+r=runs['/chunk']; time.sleep(0); r.kill(); expect('/chunk decoded',set(open(f'{T}/chunk.out','rb').read())<={101} and os.path.getsize(f'{T}/chunk.out')%1000==0,os.path.getsize(f'{T}/chunk.out'))
+print('FAILED: '+', '.join(bad) if bad else 'ALL PASS'); os._exit(bool(bad))
