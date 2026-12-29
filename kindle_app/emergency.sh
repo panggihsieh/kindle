@@ -10,6 +10,7 @@ COMMAND="/usr/bin/mesquite -l ${APP_ID} -c ${APP_DIR}/"
 # 1 keeps the calendar awake while visible, 0 leaves normal sleep enabled.
 KEEP_AWAKE=1
 
+trap '' HUP
 launch()
 {
 	echo "boot $(date)"
@@ -24,8 +25,12 @@ launch()
 	fi
 
 	if [ -f "${APP_DIR}/restart_watch.sh" ] ; then
-		cp "${APP_DIR}/restart_watch.sh" /tmp/meishan-restart.sh
-		/bin/sh /tmp/meishan-restart.sh "${APP_DIR}" "${KEEP_AWAKE}" > /dev/null 2>&1 &
+		if cp "${APP_DIR}/restart_watch.sh" /tmp/meishan-restart.sh; then
+			for worker in updates power; do
+				/bin/sh /tmp/meishan-restart.sh "$APP_DIR" "$KEEP_AWAKE" "$worker" > /dev/null 2>&1 &
+				echo "$worker worker pid=$!"
+			done
+		fi
 	fi
 
 	if [ -f "${APP_DIR}/radio.sh" ] ; then

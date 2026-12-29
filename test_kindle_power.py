@@ -12,7 +12,9 @@ SCRIPT = Path(__file__).parent / 'kindle_app/restart_watch.sh'
 STUBS = r"""
 set -u
 dir="$PWD"
-set -- "$dir" "$1"
+set -- "$dir" "$1" "$2"
+period=30
+[ "$3" != updates ] || period=5
 step=0
 seconds=1000
 foreground=com.meishan.clock
@@ -36,9 +38,9 @@ lipc-set-prop() {
 sync() { echo "$step sync"; }
 reboot() { echo "$step reboot"; exit 0; }
 sleep() {
-    [ "$1" = 30 ] || exit 42
+    [ "$1" = "$period" ] || exit 42
     step=$((step+1))
-    seconds=$((seconds+30))
+    seconds=$((seconds+period))
     case "$step" in
     SCENARIO
     *) exit 0;;
@@ -49,12 +51,15 @@ sleep() {
 
 @unittest.skipUnless(BASH, 'requires Bash')
 class WatchTests(unittest.TestCase):
-    def simulate(self, steps, enabled=1):
+    def simulate(self, steps, enabled=1, worker="power", stale=False):
         scenario = '\n'.join(f'{i}) {step};;' for i, step in enumerate(steps, 1))
         script = SCRIPT.read_text(encoding='utf8').replace('/tmp/meishan-restart.pid', '${dir}/test.pid')
+        script = script.replace('/tmp/meishan-power.pid', '${dir}/power.pid')
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, 'index.html').touch()
-            result = subprocess.run([BASH, '-s', '--', str(enabled)], cwd=tmp,
+            if stale:
+                Path(tmp, 'restart').touch()
+            result = subprocess.run([BASH, '-s', '--', str(enabled), worker], cwd=tmp,
                                     input=STUBS.replace('SCENARIO', scenario)+script,
                                     text=True, capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -89,13 +94,31 @@ class WatchTests(unittest.TestCase):
             self.assertNotIn(' start ', events)
             self.assertEqual(events.count('touchScreenSaverTimeout'), 1)
 
+    def test_multiple_usb_intervals_and_no_reboot_on_plain_return(self):
+        for ticks in (1, 4, 12):
+            steps = ['mv "$dir/index.html" "$dir/offline"'] + [':'] * ticks
+            steps += ['mv "$dir/offline" "$dir/index.html"', 'touch "$dir/restart"']
+            events = self.simulate(steps, worker='updates')
+            self.assertEqual(events.splitlines(), [f'{len(steps)} sync', f'{len(steps)} reboot'])
+
+    def test_boot_consumes_stale_marker_without_reboot(self):
+        events = self.simulate(['cat "$dir/restart.log"', ':'], worker='updates', stale=True)
+        self.assertIn('cleared boot marker', events)
+        self.assertNotIn('reboot', events)
+
+    def test_failed_reboot_is_logged_and_not_repeated(self):
+        events = self.simulate(['reboot(){ echo failed; return 1; }; touch "$dir/restart"',
+                                'cat "$dir/restart.log"', ':'], worker='updates')
+        self.assertEqual(events.count('failed'), 1)
+        self.assertIn('reboot returned rc=1', events)
+
     def test_usb_update_takes_priority_and_keep_awake_can_be_disabled(self):
         events = self.simulate([':', 'mv "$dir/index.html" "$dir/offline"',
-                                'mv "$dir/offline" "$dir/index.html"; touch "$dir/restart"'])
+                                'mv "$dir/offline" "$dir/index.html"; touch "$dir/restart"'], worker='updates')
         self.assertIn('3 reboot', events)
-        self.assertEqual(events.count('touchScreenSaverTimeout'), 1)
+        self.assertEqual(events.count('touchScreenSaverTimeout'), 0)
         self.assertEqual(self.simulate([':', ':'], enabled=0), '')
-        self.assertIn('2 reboot', self.simulate([':', 'touch "$dir/restart"'], enabled=0))
+        self.assertIn('2 reboot', self.simulate([':', 'touch "$dir/restart"'], enabled=0, worker='updates'))
 
 @unittest.skipUnless(BASH, 'requires Bash')
 class WifiReturnTests(unittest.TestCase):

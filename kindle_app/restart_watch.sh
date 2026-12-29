@@ -11,15 +11,77 @@ MANAGER=com.lab126.appmgrd
 FLAG="${APP_DIR}/restart"
 PIDFILE="/tmp/meishan-restart.pid"
 
+# Keep LIPC calls out of the restart worker. A stalled power query must
+# not prevent an update from being noticed after the USB volume returns.
+trap '' HUP
+PATH=/sbin:/usr/sbin:/bin:/usr/bin:$PATH
 cd / || exit 1
-if [ -f "${PIDFILE}" ] && kill -0 "$(cat "${PIDFILE}")" 2>/dev/null ; then
-	exit 0
-fi
-echo $$ > "${PIDFILE}"
 
-# A flag that is already here at boot has been served by this boot. Dropping it
-# without restarting also makes a restart loop impossible.
-rm -f "${FLAG}"
+restart_note()
+{
+    echo "$(date '+%m-%d %H:%M:%S') pid=$$ $*" >> "$APP_DIR/restart.log"
+}
+
+watch_updates()
+{
+    # Only an update present at initial boot is already served by this boot.
+    if [ -f "$FLAG" ]; then
+        rm -f "$FLAG" || return 1
+        restart_note "cleared boot marker"
+    fi
+    restart_note "watch started"
+    offline=0
+    ticks=0
+    while true; do
+        sleep 5
+        if [ ! -f "$APP_DIR/index.html" ]; then
+            offline=1
+            continue
+        fi
+        if [ "$offline" = 1 ]; then
+            restart_note "USB storage returned"
+            offline=0
+        fi
+        ticks=$((ticks + 1))
+        if [ "$ticks" -ge 120 ]; then
+            restart_note "alive"
+            ticks=0
+        fi
+        [ -f "$FLAG" ] || continue
+        # Claim exactly once before invoking reboot. Never retry a failed
+        # reboot automatically or process a pending firmware installer.
+        for package in "$APP_DIR"/../*.[Bb][Ii][Nn]; do
+            if [ -f "$package" ]; then
+                restart_note "blocked by firmware installer"
+                return 1
+            fi
+        done
+        if ! rm -f "$FLAG" || [ -f "$FLAG" ]; then
+            restart_note "cannot clear marker"
+            continue
+        fi
+        restart_note "requesting reboot"
+        sync
+        [ -f "$APP_DIR/index.html" ] || continue
+        reboot
+        rc=$?
+        restart_note "reboot returned rc=$rc"
+    done
+}
+
+case "${3:-updates}" in
+    power) PIDFILE=/tmp/meishan-power.pid ;;
+    updates) ;;
+    *) exit 2 ;;
+esac
+if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    exit 0
+fi
+echo $$ > "$PIDFILE"
+if [ "${3:-updates}" = updates ]; then
+    watch_updates
+    exit $?
+fi
 
 owned=0
 clock_visible=0
@@ -96,14 +158,7 @@ while true ; do
 		[ "$clock_visible" = 1 ] && resume_clock=1
 		continue
 	fi
-	if [ -f "${FLAG}" ] ; then
-		rm -f "${FLAG}"
-		sync
-		if [ ! -f "${FLAG}" ] ; then
-			reboot
-			exit 0
-		fi
-	elif [ "$KEEP_AWAKE" = 1 ]; then
-		check_display
-	fi
+    if [ "$KEEP_AWAKE" = 1 ]; then
+        check_display
+    fi
 done
