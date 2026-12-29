@@ -10,5 +10,8 @@
   {"group": "古典音樂", "region": "荷蘭", "name": "NPO Klassiek", "url": "http://icecast.omroep.nl/radio4-bb-mp3"},
   {"group": "New Age", "region": "", "name": "Ambient Sleeping Pill", "url": "http://radio.stereoscenic.com/asp-h"},
   {"group": "New Age", "region": "", "name": "Klassik Radio Healing", "url": "http://stream.klassikradio.de/healing/mp3-128/"},
-  {"group": "New Age", "region": "", "name": "Nature Radio Sleep", "url": "http://az1.mediacp.eu/listen/natureradiosleep/radio.mp3"}
+  {"group": "New Age", "region": "", "name": "Nature Radio Sleep", "url": "http://az1.mediacp.eu/listen/natureradiosleep/radio.mp3"},
+  {"group": "大陸科技", "region": "播客", "name": "36氪·8點1氪", "url": "https://jt.ximalaya.com//GKwRIDoPCDY8ACOX4gUU2ofo.m4a?channel=rss&album_id=8125936&track_id=1045163127&uid=73880812&jt=https://podcast.xmcdn.com/storages/a5c3-audiofreehighqps/F4/41/GKwRIDoPCDY8ACOX4gUU2ofo.m4a", "album": "8125936"},
+  {"group": "大陸科技", "region": "播客", "name": "36氪·快訊不聯播", "url": "https://jt.ximalaya.com//GKwRIUEPB-jPAB0ZmgUUnXNi.m4a?channel=rss&album_id=8424399&track_id=1045055438&uid=73880812&jt=https://podcast.xmcdn.com/storages/959e-audiofreehighqps/96/F3/GKwRIUEPB-jPAB0ZmgUUnXNi.m4a", "album": "8424399"},
+  {"group": "大陸科技", "region": "播客", "name": "矽谷101", "url": "https://jt.ximalaya.com//GKwRIW4O_dU0AqIL_gUQyVwb.m4a?channel=rss&album_id=33244571&track_id=1042751546&uid=214121615&jt=https://podcast.xmcdn.com/storages/9f71-audiofreehighqps/F9/D1/GKwRIW4O_dU0AqIL_gUQyVwb.m4a", "album": "33244571"}
 ]

@@ -69,7 +69,7 @@ id('station').innerHTML=(plays.starred(names[idx])?'★ ':'')+names[idx];
 id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
 for(i=0;i<17;i++)s+='<i style="height:'+(on?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';
-id('bars').innerHTML=s;id('fill').style.width=vol+'%';id('vol').innerHTML=vol+'%'}
+id('bars').innerHTML=s;updateVolume()}
 // Keep a single pass through favorites for each user play request.
 var attempted={};
 function nextFavorite(){
@@ -119,7 +119,7 @@ function hear(k){playing=false;send(k,bell[1])}
  document.addEventListener('mousemove',move,false);
  document.addEventListener('mouseup',end,false)
 })();
-function volume(n){vol=Math.min(100,Math.max(0,vol+n));put('vol',vol);radio();
+function volume(n){adjustVolume(n);
 // Same stamp as the running station: radio.sh then only changes the volume.
 if(playing){clearTimeout(volTimer);volTimer=setTimeout(function(){if(playing)put('radio','play,'+idx+','+vol+','+sent)},300)}}
 function change(n){idx=plays.step(names,idx,n);put('stationName',names[idx]);if(playing)send('play');else radio()}
@@ -257,6 +257,18 @@ def speaker_icon(waves, plus):
     return drawn((62, 40), paint, invert=True)
 
 
+def mute_icon(restore):
+    def paint(d):
+        d.polygon([(12, 56), (40, 56), (80, 22), (80, 138), (40, 104), (12, 104)], fill=0)
+        if restore:
+            for r in (32, 59, 86):
+                d.arc((80-r, 80-r, 80+r, 80+r), -45, 45, fill=0, width=13)
+        else:
+            d.line((107, 49, 169, 111), fill=0, width=15)
+            d.line((107, 111, 169, 49), fill=0, width=15)
+    return drawn((46, 40), paint, invert=not restore)
+
+
 def wifi_icon(level):
     def paint(d):
         for n, r in enumerate((44, 78, 112), 1):
@@ -275,6 +287,28 @@ def bell_icon():
         d.polygon([(44, 76), (156, 76), (160, 130), (184, 156), (16, 156), (40, 130)], fill=0)
         d.pieslice([78, 146, 122, 190], 0, 180, fill=0)
     return drawn((50, 50), paint)
+
+
+def episode_url(station):
+    """Resolve the latest public episode at build time, keeping an offline fallback."""
+    from urllib.request import Request, urlopen
+    from xml.etree import ElementTree
+    album = station.get('album')
+    if album not in ('8125936', '8424399', '33244571'):
+        return station['url']
+    feed = 'https://www.ximalaya.com/album/' + album + '.xml'
+    try:
+        with urlopen(Request(feed, headers={'User-Agent': 'KindleRadio/1.0 (Podcast)'}), timeout=8) as response:
+            for _, node in ElementTree.iterparse(response):
+                if node.tag != 'enclosure':
+                    continue
+                link = node.get('url', '')
+                if (link.startswith('https://jt.ximalaya.com/') and link.isascii()
+                        and link.isprintable() and ' ' not in link and '.m4a?' in link):
+                    return link
+    except (OSError, ValueError, ElementTree.ParseError) as error:
+        print('Podcast refresh failed:', album, type(error).__name__)
+    return station['url']
 
 
 def main():
@@ -327,13 +361,14 @@ def main():
     html = swap(html, '<span id="meter"><b id="fill"></b></span>',
                 '<span id="volumeTouch"><span id="meter"><b id="fill"></b></span></span>')
     html = swap(html, '#meter{width:210px;height:16px;margin:0 10px}', """
-#volumeTouch{display:inline-block;vertical-align:middle;padding:20px 22px;touch-action:none}
-#meter{width:186px;height:12px;margin:0;display:block;overflow:visible}
+#volumeRow button.vb{width:88px;height:52px}#volumeTouch{display:inline-block;vertical-align:middle;padding:20px 22px;touch-action:none}
+#volumeTouch #meter{width:186px;height:12px;margin:0;display:block;overflow:visible}
 #fill{position:relative;overflow:visible}
 #fill:after{content:"";position:absolute;right:-18px;top:-13px;width:30px;height:30px;
  border:3px solid white;border-radius:50%;background:black;box-shadow:0 0 0 2px black}""")
-    html = swap(html, '<div>音量 <button class="bare" onclick="volume(-5)">−</button>',
-                '<div><button class="on vb" onclick="volume(-5)"><img alt="小聲" width="62" height="40" id="soft"></button>')
+    html = swap(html, '<div id="volumeRow">音量 <button class="bare" onclick="volume(-5)">−</button>',
+                '<div id="volumeRow"><button class="on vb" onclick="volume(-5)"><img alt="小聲" width="62" height="40" id="soft"></button>')
+    html = swap(html, 'class="bare" id="mute"', 'class="on vb" id="mute"')
     html = swap(html, '<button class="bare" onclick="volume(5)">＋</button>',
                 '<button class="on vb" onclick="volume(5)"><img alt="大聲" width="62" height="40" id="loud"></button>')
     html = swap(html, 'width:70%;text-align:left', 'width:53%;text-align:left')
@@ -370,6 +405,7 @@ readWifi();setInterval(readWifi,30000);
 function readBattery(){""")
     html = swap(html, '__BOOT__', json.dumps(boot, ensure_ascii=False))
     html = swap(html, '__ICONS__', json.dumps(dict(json.loads(bt.icons), logo=bold_logo(), bell=bell_icon(),
+                                                     mute=mute_icon(False), unmute=mute_icon(True),
                                                      softer=speaker_icon(1, False), louder=speaker_icon(3, True),
                                                      **{'wifi'+str(i): wifi_icon(i) for i in range(4)})))
 
@@ -381,7 +417,10 @@ function readBattery(){""")
         script = Path('kindle_app', name).read_text(encoding='utf8')
         (target / name).write_text(script, encoding='utf8', newline='\n')
     # One address per line, in the same order as the names on the page.
-    (app / 'stations.txt').write_text(''.join(s['url'] + '\n' for s in stations), encoding='ascii', newline='\n')
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        links = list(pool.map(episode_url, stations))
+    (app / 'stations.txt').write_text(''.join(link + '\n' for link in links), encoding='ascii', newline='\n')
     shutil.copyfile('ClockTest.mp3', app / 'test.mp3')
     for name in ('birds', 'insects', 'birds-short', 'insects-short'):
         shutil.copyfile(f'kindle_app/{name}.mp3', app / f'{name}.mp3')

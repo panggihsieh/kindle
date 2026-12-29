@@ -442,6 +442,18 @@ while true ; do
 		end_ring
 		continue
 	fi
+	# A finite podcast ends normally. Do not restart it like a dropped live stream.
+	if [ "${want}" = play ] && [ -n "${heard}" ]; then
+		case "${url}" in
+			https://jt.ximalaya.com/*.m4a\?*)
+				if wait "${player_pid}" && wait "${source_pid}"; then
+					player_pid="" source_pid=""
+					go_idle
+					report stopped
+					continue
+				fi ;;
+		esac
+	fi
 	fails=$((fails + 1))
 	log "player ended (try ${fails}): $(tail -n 3 "${GSTLOG}" | tr '\n' ' ')"
 	if [ "${fails}" -lt 5 ] ; then

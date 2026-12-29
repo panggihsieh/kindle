@@ -4,7 +4,7 @@
 @-webkit-keyframes turn{0%{-webkit-transform:scaleY(.3)}100%{-webkit-transform:scaleY(1)}}.flip{-webkit-animation:turn .45s ease-out}
 #cal{border-bottom:3px solid;padding:4px 0}#grid td{height:30px;font-size:23px}#grid th{font-size:17px;height:26px}#grid span{display:inline-block;width:30px;line-height:30px;border-radius:50%}#nav{font-weight:bold;font-size:23px}#nav td:first-child,#nav td:last-child{width:15%}#nav button{width:100%}
 #ym b{display:inline-block;vertical-align:middle;border-radius:50%;background:black;color:white;text-align:center}#grid th.today{font-size:30px;line-height:1.1;font-weight:bold}#ym b,#grid span.on{font-size:36px;font-weight:bold;width:48px;line-height:48px}
-#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#clock.big #time{display:block;font-size:150px}#clock.big td{display:block;width:100%;padding:18px 0}#clock.big #date{font-size:32px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
+#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#volumeRow button{width:60px;height:38px;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#clock.big #time{display:block;font-size:150px}#clock.big td{display:block;width:100%;padding:18px 0}#clock.big #date{font-size:32px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
 #clock #date{font-size:21px;line-height:1.25;white-space:nowrap}
 #clock #date span{font-size:.68em;vertical-align:middle}
 #clock #date b{display:block;font-size:42px;line-height:1.1;margin-top:3px}
@@ -18,7 +18,7 @@
 <div id="cal"><table id="nav"><tr><td><button class="bare" onclick="step(-1)">〈</button></td><td><button class="bare" id="ym" onclick="zoomPage('cal')"></button></td><td><button class="bare" onclick="step(1)">〉</button></td></tr></table><div id="grid">載入月曆中…</div></div>
 <div id="music"><table><tr><td style="width:70%;text-align:left"><small id="state" onclick="zoomPage('music')"></small><div id="station" onclick="stations()"></div></td><td style="text-align:right"><button onclick="stations()">☰ 選台</button></td></tr></table>
 <div id="controls"><button class="bare" onclick="change(-1)">◀◀</button> <button class="on" id="play" onclick="playing=!playing;radio()">▶</button> <button class="bare" onclick="change(1)">▶▶</button> <span id="bars"></span></div>
-<div>音量 <button class="bare" onclick="volume(-5)">−</button><span id="meter"><b id="fill"></b></span><button class="bare" onclick="volume(5)">＋</button><span id="vol"></span></div></div>
+<div id="volumeRow">音量 <button class="bare" onclick="volume(-5)">−</button><span id="meter"><b id="fill"></b></span><button class="bare" onclick="volume(5)">＋</button><span id="vol"></span><button class="bare" id="mute" onclick="toggleMute()">靜音</button></div></div>
 <div id="extra"></div>
 <div id="weather"><table><tr><td style="width:50%;text-align:left"><button id="city" onclick="places()"></button></td><td style="text-align:right"><small>Open-Meteo</small> <button onclick="agenda()">行程</button> <button onclick="settings()">設定</button></td></tr></table>
 <div id="forecast"></div><div id="info"></div></div></div>
@@ -65,11 +65,24 @@ id('extra').style.display=k==='extra'?'block':'none';id('back').style.display=k?
 function home(){display('');month=0;draw()}
 function zoomPage(k){if(view===k)home();else display(k)}
 function page(s){id('extra').innerHTML=s;display('extra')}
+function toggleMute(){volume(vol?-vol:Number(get('restoreVol','55')))}
+function updateVolume(){
+id('fill').style.width=vol+'%';id('vol').innerHTML=vol+'%';
+var mute=id('mute'),label=vol?'靜音':'恢復音量';
+mute.setAttribute('aria-label',label);mute.setAttribute('aria-pressed',vol?'false':'true');
+if(icons.mute){
+ mute.className=vol?'on vb':'vb';
+ mute.innerHTML=icon(vol?'mute':'unmute',46,40)
+}else mute.innerHTML=vol?'靜音':'恢復'}
+function adjustVolume(n){
+var next=Math.min(100,Math.max(0,vol+n));
+if(vol && !next)put('restoreVol',vol);
+vol=next;put('vol',vol);radio()}
 var names=['中廣流行網','i like radio','中廣音樂網','好事聯播網','ICRT','BBC Radio 3','Classic FM','WQXR','France Musique','ABC Classic','台中古典音樂台'],regions=['英國','英國','美國','法國','澳洲','台灣'];
 function radio(){
 id('station').innerHTML=names[idx];id('state').innerHTML=(idx<5?'台灣流行':'全球古典 · '+regions[idx-5])+' / '+(playing?'模擬播放（無聲）':'未連接播放器');
-id('play').innerHTML=playing?'Ⅱ':'▶';var s='';for(var i=0;i<17;i++)s+='<i style="height:'+(playing?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';id('bars').innerHTML=s;id('fill').style.width=vol+'%';id('vol').innerHTML=vol+'%'}
-function volume(n){vol=Math.min(100,Math.max(0,vol+n));put('vol',vol);radio()}
+id('play').innerHTML=playing?'Ⅱ':'▶';var s='';for(var i=0;i<17;i++)s+='<i style="height:'+(playing?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';id('bars').innerHTML=s;updateVolume()}
+function volume(n){adjustVolume(n)}
 function change(n){idx=(idx+n+names.length)%names.length;put('station',idx);radio()}
 function choose(i){idx=i;change(0);home()}
 function stations(){
