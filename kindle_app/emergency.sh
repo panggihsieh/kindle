@@ -26,7 +26,7 @@ launch()
 
 	if [ -f "${APP_DIR}/restart_watch.sh" ] ; then
 		if cp "${APP_DIR}/restart_watch.sh" /tmp/meishan-restart.sh; then
-			for worker in updates power; do
+			for worker in updates power page; do
 				/bin/sh /tmp/meishan-restart.sh "$APP_DIR" "$KEEP_AWAKE" "$worker" > /dev/null 2>&1 &
 				echo "$worker worker pid=$!"
 			done

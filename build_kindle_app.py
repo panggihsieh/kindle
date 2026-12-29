@@ -23,15 +23,16 @@ try{kindle.appmgr.ongo=function(){kindle.chrome.setTitleBar('','日曆電台')}}
 '''
 
 # E-ink: solid black, heavier strokes, no line across the digits, no stray button edges.
-CLEAR_CSS = '''#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
+CLEAR_CSS = '''#app{position:absolute;left:2px;top:0;margin:0}#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
 #grid td,#forecast td,#vol,#state,small,#info,#level{font-weight:bold}#head td:last-child{font-size:15px;font-weight:bold}
 #head td{vertical-align:middle}
 #head td:first-child button,#wifi{font:bold 15px Arial,sans-serif;white-space:nowrap;vertical-align:middle}
 #battery{display:inline-block;position:relative;vertical-align:middle;width:24px;height:24px;line-height:0}
 #battery i{position:absolute;left:3px;top:8px;height:8px;background:black}
 #fill{border:0}.vb{min-width:88px;height:52px;padding:4px 12px;vertical-align:middle}#meter{width:210px;height:16px;margin:0 10px}#vol{display:inline-block;width:56px}
-#music #bell{font:bold 16px Arial,sans-serif;min-height:38px;padding:2px 9px;margin-right:10px;vertical-align:middle}
-#music #bell+button{vertical-align:middle;min-width:120px;min-height:56px;font-size:22px;font-weight:bold;touch-action:manipulation}
+#music #bell{font:bold 15px/17px Arial,sans-serif;min-width:62px;height:56px;padding:0 5px;margin-right:8px;vertical-align:middle;touch-action:manipulation}
+#music #fav{width:58px;height:56px;padding:0;margin-right:8px;font-size:32px;line-height:1;vertical-align:middle;touch-action:manipulation}
+#music #fav+button{vertical-align:middle;min-width:112px;height:56px;font-size:22px;font-weight:bold;touch-action:manipulation}
 #music #station{cursor:pointer;line-height:1.35;touch-action:manipulation}
 #extra #tabs{margin:6px 0}#extra #tabs button{min-width:84px;font-weight:bold;font-size:18px}
 #extra td button.star{width:19%;font-size:26px;margin:3px 0;vertical-align:middle;min-height:54px}
@@ -65,11 +66,15 @@ return {muted:'靜音',connecting:'連線中…',playing:'播放中',testing:'�
 function radio(){
 readRadio.shown=mode+radioText();
 var on=mode&&audio&&audio.stamp===sent&&(audio.state==='playing'||audio.state==='testing'),s='',i;
-id('station').innerHTML=(plays.starred(names[idx])?'★ ':'')+names[idx];
+id('station').innerHTML=names[idx];
+var fav=plays.starred(names[idx]);id('fav').innerHTML=fav?'★':'☆';id('fav').className=fav?'on':'';
+id('fav').setAttribute('aria-label',fav?'取消收藏':'加入收藏');
 id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
 for(i=0;i<17;i++)s+='<i style="height:'+(on?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';
-id('bars').innerHTML=s;updateVolume()}
+id('bars').innerHTML=s;updateVolume();
+// Refit only when the station name takes more or fewer lines, not on every status change.
+s=id('station').offsetHeight;if(s&&Math.abs(s-stationHeight)>6){stationHeight=s;fit()}}
 // Keep a single pass through favorites for each user play request.
 var attempted={};
 function nextFavorite(){
@@ -141,6 +146,7 @@ if(!mode||(audio&&audio.stamp===sent&&audio.state==='failed'))return;
 polls++;if(polls<30||polls%5===0)readRadio();
 // A sign of life for radio.sh, so its log can tell a frozen page from a radio problem.
 if(polls%15===1)try{localStorage.setItem('msbeat',Math.round(+new Date()/1000))}catch(e){}}
+function starNow(){plays.toggleStar(names[idx]);radio()}
 function starStation(i,g,offset){
 plays.toggleStar(names[i]);radio();stations(g,offset)}
 function stations(g,offset){
@@ -174,7 +180,7 @@ function pick(i,at,c,label){return '<button class="'+(bell[i].charAt(at)===c?'on
 function sounds(i,at){return pick(i,at,'b','鳥叫')+pick(i,at,'i','蟲鳴')}
 function showBell(){
 var s=[],i;for(i=2;i<5;i++)if(bell[i].charAt(5)==='1')s.push(bell[i].substring(0,2)+':'+bell[i].substring(2,4));
-s.sort();id('bell').innerHTML=icon('bell',13)+' '+(s.length?s[0]+(s.length>1?' 等'+s.length+'個':''):bell[0].charAt(0)!=='0'?'整點報時':'鬧鐘')}
+s.sort();id('bell').innerHTML=icon('bell',32)+'<br>'+(s.length?s[0]+(s.length>1?' 等'+s.length+'個':''):bell[0].charAt(0)!=='0'?'整點報時':'鬧鐘')}
 function alarms(){
 var s='<h2>鬧鐘</h2><table id="bells"><tr><td colspan="2">整點報時 '+pick(0,0,'0','關')+pick(0,0,'1','7–22 時')+pick(0,0,'2','全天')+' '+sounds(0,1)+'</td></tr>',i,on;
 for(i=2;i<5;i++){on=bell[i].charAt(5)==='1';
@@ -195,11 +201,29 @@ document.body.appendChild(f);return}}
 function hush(){put('radio','quiet,0,0,'+(+new Date()));var f=id('ring');if(f)f.parentNode.removeChild(f);flash()}
 '''
 
-FIT_JS = '''function fit(){
-var a=id('app'),w=(window.innerWidth||600)-4,h=(window.innerHeight||770)-4,z;
+FIT_JS = '''var stationHeight=0,refit=0,onKindle=location.protocol==='file:',screenSize=null,layouts=[];
+// The Kindle's window size can change with the content. Once the page has settled, keep
+// the size of the screen, or a return from another view would place the page off centre.
+function windowSize(){return [Math.min(window.innerWidth||600,onKindle&&screen.width||9999),window.innerHeight||770]}
+function settle(){if(onKindle)screenSize=windowSize()}
+// Positions for looking into layout problems over USB: the first four and the latest ones.
+function noteLayout(z){
+if(!onKindle)return;
+try{
+var a=id('app').getBoundingClientRect(),t=id('time').getElementsByTagName('b'),b=document.body,s;
+s=[view||id('app').className||'home',window.innerWidth,window.innerHeight,screen.width,b.clientWidth,b.scrollWidth,window.pageXOffset,Math.round(a.left),Math.round(a.right),t.length?Math.round(t[0].getBoundingClientRect().left):'',t.length?Math.round(t[3].getBoundingClientRect().right):'',Math.round(z*1000)].join(' ');
+if(s===layouts[layouts.length-1])return;
+layouts.push(s);if(layouts.length>16)layouts.splice(4,1);
+localStorage.setItem('mslayout',layouts.join('|'))
+}catch(e){}}
+function fit(){
+var a=id('app'),size=screenSize||windowSize(),w=size[0]-4,h=size[1]-4,z;
 a.style.zoom=1;a.style.width='580px';
+// Without the calendar, spread the free height around the clock and the radio.
+var c=id('clock'),m=id('music'),gap;c.style.padding=m.style.padding='';
+if(full&&!view){gap=Math.floor((h-a.offsetHeight)/4);if(gap>0){c.style.padding=(5+gap)+'px 0';m.style.padding=(7+gap)+'px 0'}}
 z=Math.max(.6,Math.min(1,w/580,h/a.offsetHeight));
-a.style.zoom=z;a.style.width=Math.floor(w/z)+'px'}
+a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';window.scrollTo(0,0);noteLayout(z)}
 '''
 
 # battery.sh writes battery.js, which calls battery(level, charging, unix time).
@@ -345,8 +369,9 @@ def main():
     html = html[:start] + FIT_JS + FLASH_JS + html[end:]
     html = swap(html, 'fit();window.onresize=fit;', '')
     html = swap(html, "id('grid').innerHTML=s+'</table>'}", "id('grid').innerHTML=s+'</table>';fit()}")
-    html = swap(html, 'window.scrollTo(0,0)}', 'fit();window.scrollTo(0,0)}')
-    html = swap(html, 'setInterval(tick,10000)', 'fit();setTimeout(function(){fit();flash()},2000);setInterval(flash,3600000);setInterval(tick,10000)')
+    # Right after a view change the Kindle may still report the old size, so fit again soon.
+    html = swap(html, 'window.scrollTo(0,0)}', 'fit();clearTimeout(refit);refit=setTimeout(fit,400)}')
+    html = swap(html, 'setInterval(tick,10000)', 'fit();setTimeout(function(){settle();fit();flash()},2000);setInterval(flash,3600000);setInterval(tick,10000)')
     html = swap(html, '.flip{-webkit-animation:turn .45s ease-out}', CLEAR_CSS)
     stations = json.loads(bt.read('kindle_app/stations.json'))
     verified_count = len(stations)
@@ -376,9 +401,10 @@ def main():
                 '<img id="muteOn" alt="" width="46" height="40" style="display:none">')
     html = swap(html, '<button class="bare" onclick="volume(5)">＋</button>',
                 '<button class="on vb" onclick="volume(5)"><img alt="大聲" width="62" height="40" id="loud"></button>')
-    html = swap(html, 'width:70%;text-align:left', 'width:53%;text-align:left')
+    html = swap(html, 'width:70%;text-align:left', 'width:44%;text-align:left')
+    html = swap(html, '<td style="text-align:right"><button onclick="stations()">', '<td style="text-align:right;white-space:nowrap"><button onclick="stations()">')
     html = swap(html, '<button onclick="stations()">☰ 選台</button>',
-                '<button id="bell" onclick="alarms()"></button><button onclick="stations()">☰ 選台</button>')
+                '<button id="bell" onclick="alarms()"></button><button id="fav" onclick="starNow()"></button><button onclick="stations()">☰ 選台</button>')
     html = swap(html, '<span id="battery"></span> 電量未知', '<span id="battery"></span> <span id="level">讀取中</span>')
     html = swap(html, 'id("battery").innerHTML=icon("battery",38);',
                 BATTERY_JS + 'id("muteOff").src=icons.mute;id("muteOn").src=icons.unmute;id("soft").src=icons.softer;id("loud").src=icons.louder;id("battery").innerHTML=icon("battery",24);readBattery();setInterval(readBattery,60000);')
@@ -388,12 +414,12 @@ def main():
     html = swap(html, '#grid span{display:inline-block;width:30px;line-height:30px;',
                 '#grid span{display:inline-block;width:36px;line-height:36px;')
     html = swap(html, 'font:bold 102px Arial;letter-spacing:-3px', 'font:bold 78px Arial;letter-spacing:-2px')
-    html = swap(html, '<td style="width:66%" onclick="zoomPage(\'clock\')">',
-                '<td style="width:57%" onclick="zoomPage(\'clock\')">')
+    html = swap(html, '<td style="width:66%" onclick="toggleFull()">',
+                '<td style="width:57%" onclick="toggleFull()">')
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.4.9')
+    html = swap(html, 'v.0.2.0', 'v.0.5.2')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;

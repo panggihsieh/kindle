@@ -4,17 +4,34 @@
 @-webkit-keyframes turn{0%{-webkit-transform:scaleY(.3)}100%{-webkit-transform:scaleY(1)}}.flip{-webkit-animation:turn .45s ease-out}
 #cal{border-bottom:3px solid;padding:4px 0}#grid td{height:30px;font-size:23px}#grid th{font-size:17px;height:26px}#grid span{display:inline-block;width:30px;line-height:30px;border-radius:50%}#nav{font-weight:bold;font-size:23px}#nav td:first-child,#nav td:last-child{width:15%}#nav button{width:100%}
 #ym b{display:inline-block;vertical-align:middle;border-radius:50%;background:black;color:white;text-align:center}#grid th.today{font-size:30px;line-height:1.1;font-weight:bold}#ym b,#grid span.on{font-size:36px;font-weight:bold;width:48px;line-height:48px}
-#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#volumeRow button{width:60px;height:38px;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#clock.big #time{display:block;font-size:150px}#clock.big td{display:block;width:100%;padding:18px 0}#clock.big #date{font-size:32px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
+#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#volumeRow button{width:60px;height:38px;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{width:25%;white-space:nowrap;border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
 #clock #date{font-size:21px;line-height:1.25;white-space:nowrap}
 #clock #date span{font-size:.68em;vertical-align:middle}
 #clock #date b{display:block;font-size:42px;line-height:1.1;margin-top:3px}
-#clock.big #date{font-size:38px}
-#clock.big #date b{font-size:72px}
+#solar{display:none}
+/* Tapping the clock hides the calendar; clock, radio and weather then fill the screen. */
+.full #clock table,.full #clock tbody,.full #clock tr,.full #clock td{display:block;width:100%!important}
+.full #time{font-size:160px}
+.full #clock #date{font-size:29px;line-height:1.5}
+.full #clock #date b{display:inline;font-size:38px;margin:0}
+.full #clock #date #solar{display:inline;font-size:33px;margin-right:16px}
+/* Round wall clock: dial on the left, dates on the right. */
+#dial{display:none;width:250px;height:250px;vertical-align:middle}.round #dial{display:inline-block}.round #time{display:none}
+.round #clock table{display:table}.round #clock tbody{display:table-row-group}.round #clock tr{display:table-row}
+.round #clock td{display:table-cell;width:50%!important;vertical-align:middle}
+.round #clock #date #solar{display:block;font-size:42px;margin:0 0 14px}.round #clock #date b{display:block;font-size:64px;margin-top:4px}
+.full #music table,.full #music tbody,.full #music tr,.full #music td{display:block;width:100%!important;text-align:center!important}
+.full #station{font-size:36px}.full #state{font-size:19px}
+.full #music #bell,.full #music #fav,.full #music #fav+button{height:62px;margin:4px 6px}
+.full #music #bell{min-width:104px}.full #music #fav{width:104px;font-size:40px}.full #music #fav+button{min-width:180px;font-size:28px}
+.full #controls button{font-size:30px;min-width:96px;min-height:56px;vertical-align:middle}
+.full #forecast td{font-size:22px;line-height:1.3}.full #forecast strong{font-size:25px}
+.full #forecast td>img:first-of-type{display:block;width:46px;height:46px;margin:2px auto}
 </style>
 <div id="app">
 <table id="head"><tr><td><button class="bare" onclick="home()"><span id="battery"></span> 電量未知</button></td><td><button id="logo" class="bare" onclick="settings()">大南五甲邦基師</button></td><td>v.0.2.0<br>免越獄主畫面</td></tr></table>
 <div id="back" style="display:none"><button onclick="home()">‹ 返回首頁</button> <button onclick="settings()">設定</button></div>
-<div id="clock"><table><tr><td style="width:66%" onclick="zoomPage('clock')"><div id="time">--:--</div></td><td id="date" onclick="agenda()"></td></tr></table></div>
+<div id="clock"><table><tr><td style="width:66%" onclick="toggleFull()"><div id="time">--:--</div><canvas id="dial" width="500" height="500"></canvas></td><td id="date" onclick="agenda()"></td></tr></table></div>
 <div id="cal"><table id="nav"><tr><td><button class="bare" onclick="step(-1)">〈</button></td><td><button class="bare" id="ym" onclick="zoomPage('cal')"></button></td><td><button class="bare" onclick="step(1)">〉</button></td></tr></table><div id="grid">載入月曆中…</div></div>
 <div id="music"><table><tr><td style="width:70%;text-align:left"><small id="state" onclick="zoomPage('music')"></small><div id="station" onclick="stations()"></div></td><td style="text-align:right"><button onclick="stations()">☰ 選台</button></td></tr></table>
 <div id="controls"><button class="bare" onclick="change(-1)">◀◀</button> <button class="on" id="play" onclick="playing=!playing;radio()">▶</button> <button class="bare" onclick="change(1)">▶▶</button> <span id="bars"></span></div>
@@ -26,7 +43,7 @@
 var boot=__BOOT__;
 var icons=__ICONS__;
 function icon(k,w,h){return '<img alt="" style="vertical-align:middle" width="'+w+'" height="'+(h||w)+'" src="'+icons[k]+'">'}
-var base=+new Date(),diff=boot.stamp*1000-base,logImages=[],playing=false,view='',last='',lastTime='',rows=['clock','cal','music'],mem={};
+var base=+new Date(),diff=boot.stamp*1000-base,logImages=[],playing=false,view='',full=false,last='',lastTime='',rows=['clock','cal','music'],mem={};
 function id(k){return document.getElementById(k)}
 function ping(k){var im=new Image();logImages.push(im);if(logImages.length>12)logImages.shift();im.src='/event/'+k+'?'+(+new Date())}
 function get(k,f){try{return localStorage.getItem('ms'+k)||mem[k]||f}catch(e){return mem[k]||f}}
@@ -50,19 +67,40 @@ id('grid').innerHTML=s+'</table>'}
 function step(n){month+=n;draw();ping('calendar')}
 function tick(){
 var d=now(),date=iso(d),h=d.getUTCHours(),t=pad(get('hours','24')==='12'?h%12||12:h)+':'+pad(d.getUTCMinutes()),s='',i;
-if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?':':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t}
+if(t!==lastTime){for(i=0;i<5;i++)s+=i===2?':':'<b class="'+(lastTime.charAt(i)!==t.charAt(i)?'flip':'')+'">'+t.charAt(i)+'<i></i></b>';id('time').innerHTML=s;lastTime=t;dial()}
 if(last!==date){month=0;last=date;draw();weather()}
 var dateKey=date+get('lunar','1');
 if(id('date')._key===dateKey)return;
 id('date')._key=dateKey;
 var lunar=get('lunar','1')==='1'&&boot.lunar[date],parts=lunar&&lunar.match(/^(.+月)([0-9]+日)$/);
 var lunarMonth=parts&&parts[1].replace(/^(閏?)(冬月|十一月)$/,'$1十一月(冬月)').replace(/^(閏?)(臘月|十二月)$/,'$1十二月(臘月)');
-id('date').innerHTML=parts?'<span style="position:relative;left:-12px;font-size:inherit;vertical-align:baseline"><span>農曆</span> '+lunarMonth+'</span><b>'+parts[2]+'</b>':''}
+id('date').innerHTML='<span id="solar">'+(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 週'+days.charAt(d.getUTCDay())+'</span>'+(parts?'<span style="position:relative;left:-12px;font-size:inherit;vertical-align:baseline"><span>農曆</span> '+lunarMonth+'</span><b>'+parts[2]+'</b>':'')}
 
+// Black and white only, without a second hand: e-ink redraws once a minute.
+function dial(){
+if(id('app').className.indexOf('round')<0)return;
+var d=now(),g=id('dial').getContext('2d'),m=d.getUTCMinutes(),i,a,r;
+function hand(turn,length,back,width){
+ a=turn*2*Math.PI;g.lineWidth=width;g.beginPath();
+ g.moveTo(-Math.sin(a)*back,Math.cos(a)*back);g.lineTo(Math.sin(a)*length,-Math.cos(a)*length);g.stroke()}
+g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,500,500);g.translate(250,250);
+g.strokeStyle=g.fillStyle='#000';g.lineCap='butt';
+g.lineWidth=14;g.beginPath();g.arc(0,0,241,0,2*Math.PI,false);g.stroke();
+for(i=0;i<60;i++){a=i*Math.PI/30;r=i%5?212:200;g.lineWidth=i%5?4:12;g.beginPath();g.moveTo(Math.sin(a)*r,-Math.cos(a)*r);g.lineTo(Math.sin(a)*226,-Math.cos(a)*226);g.stroke()}
+g.font='bold 50px Arial';g.textAlign='center';g.textBaseline='middle';
+for(i=1;i<=12;i++){a=i*Math.PI/6;g.fillText(i,Math.sin(a)*165,-Math.cos(a)*165)}
+g.lineCap='round';hand((d.getUTCHours()%12+m/60)/12,108,24,24);hand(m/60,186,30,14);
+g.beginPath();g.arc(0,0,20,0,2*Math.PI,false);g.fill();
+g.fillStyle='#fff';g.beginPath();g.arc(0,0,6,0,2*Math.PI,false);g.fill()}
+// The Kindle's old browser can keep the previous column widths when cells change their
+// display type. Taking the table out for a moment makes it lay the cells out afresh.
+function rebuild(k){var t=id(k).getElementsByTagName('table')[0];t.style.display='none';t.offsetHeight;t.style.display=''}
 function display(k){
-view=k;for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=!k||k===rows[i]?'block':'none';r.className=k===rows[i]?'big':''}
+var look=!k&&full?'full'+(get('round','0')==='1'&&id('dial').getContext?' round':''):'';
+view=k;if(id('app').className!==look){id('app').className=look;rebuild('clock');rebuild('music')}dial();for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=k?(k===rows[i]?'block':'none'):full&&rows[i]==='cal'?'none':'block';r.className=k===rows[i]?'big':''}
 id('extra').style.display=k==='extra'?'block':'none';id('back').style.display=k?'block':'none';window.scrollTo(0,0)}
 function home(){display('');month=0;draw()}
+function toggleFull(){full=!full;put('full',full?'1':'0');home()}
 function zoomPage(k){if(view===k)home();else display(k)}
 function page(s){id('extra').innerHTML=s;display('extra')}
 function toggleMute(){volume(vol?-vol:Number(get('restoreVol','55')))}
@@ -101,13 +139,13 @@ for(i=0;i<boot.places.length;i++){s+='<button style="width:'+(i===0?210:119)+'px
 page(s+'<p>梅山鄉以梅北村為準，嘉義縣以太保市為準。</p>')}
 function weather(){
 var name=boot.places[city],w=boot.weather[name],s='<table><tr>',i,c,label,r,t,wd;
-id('city').innerHTML=name+' ▾ 三日預報';
+id('city').innerHTML=name+' ▾ 四日預報';
 if(!w||w.time[0]!==iso(now())){id('forecast').innerHTML='預報待更新，請稍後重新整理';return}
-for(i=1;i<=3;i++){
+for(i=0;i<4;i++){
  c=w.weather_code[i];label=c===0?'☀ 晴':c<3?'☁ 多雲':c===3?'☁ 陰':c<=48?'≋ 霧':c<60?'☂ 毛毛雨':c<=67?'☂ 降雨':c<=77?'雪':c<95?'☂ 陣雨':'雷雨';
  t=w.time[i].split('-');wd=new Date(Date.UTC(+t[0],t[1]-1,+t[2])).getUTCDay();
  r=w.rain_sum[i]===null||w.showers_sum[i]===null?'—':Math.round((w.rain_sum[i]+w.showers_sum[i])*10)/10;
- s+='<td>'+t[1]+'/'+t[2]+' 週'+days.charAt(wd)+'<br>'+icon(c===0?'sun':c<=3?'cloud':c<=48?'mist':'rain',23)+label.replace(/^.* /,'')+'<br><strong>'+icon('temp',21)+Math.round(w.temperature_2m_min[i])+'–'+Math.round(w.temperature_2m_max[i])+'°C</strong><br>雨量 '+r+' mm</td>'}
+ s+='<td>'+(i?t[1]+'/'+t[2]:'今天')+' 週'+days.charAt(wd)+'<br>'+icon(c===0?'sun':c<=3?'cloud':c<=48?'mist':'rain',23)+label.replace(/^.* /,'')+'<br><strong>'+icon('temp',21)+Math.round(w.temperature_2m_min[i])+'–'+Math.round(w.temperature_2m_max[i])+'°C</strong><br>'+icon('drop',20)+r+' mm</td>'}
 id('forecast').innerHTML=s+'</tr></table>'}
 function txt(node,s){node.innerHTML='';node.appendChild(document.createTextNode(s))}
 function logo(){
@@ -117,10 +155,10 @@ b.style.fontWeight=font==='kai'?'normal':'bold';b.lang=get('lang','zh-TW');txt(b
 if(get('title','大南五甲邦基師')==='大南五甲邦基師'&&font==='kai'){b.innerHTML=icon('logo',192,36);b.setAttribute('aria-label','大南五甲邦基師');return}
 b.removeAttribute('aria-label');b.style.fontSize='25px';for(var n=24;n>=13&&b.scrollWidth>b.clientWidth;n--)b.style.fontSize=n+'px'}
 function settings(){
-page('<h2>抬頭與顯示設定</h2><p>抬頭 <input id="title" maxlength="14"></p><p>語系 <select id="lang"><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">韓文</option><option value="en">English</option></select> 字型 <select id="face"><option value="kai">楷書</option><option value="hei">正黑</option></select></p><small>字型依裝置支援顯示</small><p>時鐘 <select id="hours"><option>24</option><option>12</option></select> 小時　農曆 <select id="lunar"><option value="1">顯示</option><option value="0">隱藏</option></select></p><button onclick="resetForm()">載入預設</button> <button class="on" onclick="save()">儲存設定</button><p><button onclick="zoomPage(\'clock\')">時鐘</button><button onclick="zoomPage(\'cal\')">月曆</button><button onclick="zoomPage(\'music\')">收音機</button></p>')
-resetForm();var keys=['title','lang','face','hours','lunar'];for(var i=0;i<keys.length;i++){var k=keys[i];id(k).value=get(k,id(k).value)}}
-function resetForm(){id('title').value='大南五甲邦基師';id('lang').value='zh-TW';id('face').value='kai';id('hours').value='24';id('lunar').value='1'}
-function save(){if(!id('title').value)return;var keys=['title','lang','face','hours','lunar'];for(var i=0;i<keys.length;i++)put(keys[i],id(keys[i]).value);home();logo();tick()}
+page('<h2>抬頭與顯示設定</h2><p>抬頭 <input id="title" maxlength="14"></p><p>語系 <select id="lang"><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">韓文</option><option value="en">English</option></select> 字型 <select id="face"><option value="kai">楷書</option><option value="hei">正黑</option></select></p><small>字型依裝置支援顯示</small><p>時鐘 <select id="hours"><option>24</option><option>12</option></select> 小時　農曆 <select id="lunar"><option value="1">顯示</option><option value="0">隱藏</option></select></p><p>點時鐘放大時顯示 <select id="round"><option value="0">數字鐘</option><option value="1">圓形掛鐘</option></select></p><button onclick="resetForm()">載入預設</button> <button class="on" onclick="save()">儲存設定</button><p><button onclick="full=false;toggleFull()">大時鐘</button><button onclick="zoomPage(\'cal\')">月曆</button><button onclick="zoomPage(\'music\')">收音機</button></p>')
+resetForm();var keys=['title','lang','face','hours','lunar','round'];for(var i=0;i<keys.length;i++){var k=keys[i];id(k).value=get(k,id(k).value)}}
+function resetForm(){id('title').value='大南五甲邦基師';id('lang').value='zh-TW';id('face').value='kai';id('hours').value='24';id('lunar').value='1';id('round').value='0'}
+function save(){if(!id('title').value)return;var keys=['title','lang','face','hours','lunar','round'];for(var i=0;i<keys.length;i++)put(keys[i],id(keys[i]).value);home();logo();tick()}
 var offset=0;
 function agenda(n){
 offset=n||0;var d=now();d.setUTCDate(d.getUTCDate()+offset);var k=iso(d);
@@ -132,5 +170,5 @@ var x=new XMLHttpRequest();x.open('GET','/?update='+ (+new Date()),true);x.onrea
 var m=x.responseText.match(/var boot=(\{[^\n]+\});/);if(!m)throw Error();
 var fresh=JSON.parse(m[1]);boot=fresh;diff=boot.stamp*1000-(+new Date());tick();weather();id('info').innerHTML=''
 }catch(e){id('info').innerHTML='連線中斷，保留先前資料'}};x.send(null)}
-id("battery").innerHTML=icon("battery",38);fit();window.onresize=fit;logo();tick();radio();ping('ready');setInterval(tick,10000);setInterval(refresh,900000)
+id("battery").innerHTML=icon("battery",38);fit();window.onresize=fit;full=get('full','0')==='1';display('');logo();tick();radio();ping('ready');setInterval(tick,10000);setInterval(refresh,900000)
 </script></html>

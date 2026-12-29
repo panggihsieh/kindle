@@ -6,7 +6,7 @@
 <section><time></time><aside><div id="lunar"><span>農曆</span> <strong id="lunarMonth"></strong><b id="lunarDay"></b></div></aside></section>
 <nav><button onclick="move(-1)" aria-label="上個月">❮</button><button onclick="month=now.getMonth();draw()" title="回到本月"><strong id="title"></strong></button><button onclick="move(1)" aria-label="下個月">❯</button></nav>
 <div id="days"></div>
-<article><section><div><small id="state"></small><h2 id="station" onclick="showStations()" style="cursor:pointer"></h2></div><button onclick="showStations()" style="min-width:120px;min-height:56px;font-size:22px;touch-action:manipulation">☰ 選台</button></section>
+<article><section><div><small id="state"></small><h2 id="station" onclick="showStations()" style="cursor:pointer"></h2></div><button id="favorite" onclick="previewPlays.toggleStar(names[idx]);radio()" style="margin-left:auto;margin-right:8px;width:56px;height:56px;padding:0;font-size:32px;line-height:1;touch-action:manipulation"></button><button onclick="showStations()" style="min-width:120px;min-height:56px;font-size:22px;touch-action:manipulation">☰ 選台</button></section>
 <section><button onclick="change(-1)" aria-label="上一台">◀◀</button><button class="black" id="play" onclick="toggleRadio()" aria-label="播放或暫停"></button><button onclick="change(1)" aria-label="下一台">▶▶</button><svg width="220" height="48" id="wave"></svg></section>
 <footer>音量<input aria-label="音量" type="range" value="55" oninput="level.value=value+'%'"><output id="level">55%</output></footer></article><div hidden id="panel"></div></main></div>
 <style>
@@ -115,7 +115,7 @@ if(d.getDate()!=now.getDate()){month+=d.getMonth()-now.getMonth();now.setTime(+d
 function move(n){month+=n;draw()}
 function draw(){let d=new Date(now.getFullYear(),month,1),start=d.getDay(),count=new Date(now.getFullYear(),month+1,0).getDate();monthTitle.textContent=d.getFullYear()+' 年 '+(d.getMonth()+1)+' 月';days.style.setProperty('--rows',Math.ceil((count+start)/7));days.innerHTML=Array.from('日一二三四五六',x=>'<b>'+x+'</b>').join('')+'<span></span>'.repeat(start);for(let n=1;n<=count;n++)days.innerHTML+='<div><i class="'+(month===now.getMonth()&&n===now.getDate()?'black':'')+'">'+n+'</i></div>'}
 
-function radio(){station.textContent=(previewPlays.starred(names[idx])?"★ ":"")+names[idx];state.textContent=(stations[idx].pending?'待驗證 · ':'')+stations[idx].group+(stations[idx].region?' · '+stations[idx].region:'')+'　/　'+(playing?'模擬播放中':'已暫停');play.textContent=playing?'Ⅱ':'▶';wave.innerHTML=Array.from({length:44},(_,i)=>{let h=playing?4+40*Math.abs(Math.sin(i*.53)*Math.cos(i*.17+idx)):4;return '<rect x="'+i*5+'" y="'+(24-h/2)+'" width="3" height="'+h+'"/>'}).join('')}
+function radio(){station.textContent=names[idx];const starred=previewPlays.starred(names[idx]);$('favorite').textContent=starred?'★':'☆';$('favorite').className=starred?'black':'';$('favorite').setAttribute('aria-label',starred?'取消收藏':'加入收藏');state.textContent=(stations[idx].pending?'待驗證 · ':'')+stations[idx].group+(stations[idx].region?' · '+stations[idx].region:'')+'　/　'+(playing?'模擬播放中':'已暫停');play.textContent=playing?'Ⅱ':'▶';wave.innerHTML=Array.from({length:44},(_,i)=>{let h=playing?4+40*Math.abs(Math.sin(i*.53)*Math.cos(i*.17+idx)):4;return '<rect x="'+i*5+'" y="'+(24-h/2)+'" width="3" height="'+h+'"/>'}).join('')}
 
 tick();setInterval(tick,1000);draw();radio()
 </script><style>

@@ -32,14 +32,14 @@ function sky(c){
 function renderWeather(d){
  if(d?.time?.[0]!==taipei())return false
  let html=''
- for(let i=1;i<=3;i++){
+ for(let i=0;i<4;i++){
  const date=d.time[i],lo=d.temperature_2m_min[i],hi=d.temperature_2m_max[i],code=d.weather_code[i]
  if(!date||![lo,hi,code].every(Number.isFinite))return false
  const weekday='日一二三四五六'[new Date(date+'T12:00:00+08:00').getUTCDay()]
  const rain=d.rain_sum?.[i],showers=d.showers_sum?.[i]
  if(![rain,showers].every(Number.isFinite))return false
  const mm=Math.round((rain+showers)*10)/10
- html+='<div><span>'+date.slice(5).replace('-','/')+' 週'+weekday+'</span><strong>'+sky(code)+condition(code)+'</strong><b>'+thermometer+Math.round(lo)+'–'+Math.round(hi)+'°C</b><span title="預估日雨量">'+drop+mm+' mm</span></div>'
+ html+='<div><span>'+(i?date.slice(5).replace('-','/'):'今天')+' 週'+weekday+'</span><strong>'+sky(code)+condition(code)+'</strong><b>'+thermometer+Math.round(lo)+'–'+Math.round(hi)+'°C</b><span title="預估日雨量">'+drop+mm+' mm</span></div>'
  }
  $('forecast').innerHTML=html
  return true
@@ -47,7 +47,7 @@ function renderWeather(d){
 const picker=document.createElement('dialog')
 picker.style.cssText='position:absolute;inset:0;width:530px;padding:20px;border:3px solid;background:white'
 main.append(picker)
-picker.innerHTML='<section><strong>三日預報・選擇地區</strong><button id="closePlace">關閉 ×</button></section><div id="places" style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0"></div><small>梅山鄉採梅北村，嘉義縣採太保市。</small>'
+picker.innerHTML='<section><strong>四日預報・選擇地區</strong><button id="closePlace">關閉 ×</button></section><div id="places" style="display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:14px 0"></div><small>梅山鄉採梅北村，嘉義縣採太保市。</small>'
 $('place').onclick=()=>picker.show()
 $('closePlace').onclick=()=>picker.close()
 let cities,serial=0
@@ -55,7 +55,7 @@ async function refreshWeather(){
  const city=localStorage.getItem('weather-location-v2')||'嘉義縣梅山鄉'
  const name=Object.hasOwn(cities,city)?city:'嘉義縣梅山鄉'
  const [lat,lon]=cities[name],key='rain-weather:'+name,request=++serial
- $('place').textContent=name+' ▾ 三日預報'
+ $('place').textContent=name+' ▾ 四日預報'
  for(const b of $('places').children)b.className=b.textContent===name?'black':''
  const cached=JSON.parse(localStorage.getItem(key)||'null')
  if(!renderWeather(cached?.daily))$('forecast').textContent='讀取中…'
