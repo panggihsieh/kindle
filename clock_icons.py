@@ -1,4 +1,4 @@
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 import base64,io,json
 def encoded(im):
  buf=io.BytesIO()
@@ -34,5 +34,7 @@ def assets():
    d.arc((19,22,48,51),90,170,fill=255,width=4)
   if key=='battery':
    d.rectangle((1,15,55,49),outline=0,width=5);d.rectangle((56,24,63,40),fill=0)
+  # Forecast icons let the background of today's column show through.
+  if key!='battery':im=Image.merge('LA',(Image.new('L',im.size,0),ImageOps.invert(im)))
   result[key]=encoded(im)
  return json.dumps(result)
