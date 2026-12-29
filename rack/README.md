@@ -1,6 +1,20 @@
 # Kindle Touch 與 e-Power QI10000 支架
 
-目前建議先檢視 [第五版 STL](builtin/Kindle-QI10000-builtin.stl) 和 [CAD 原始碼](builtin/dock.py)。尺寸單位為 mm，底座 104 × 114，穿線孔 24 × 70。這是尚未試印的原型，內建線出線點及接頭尺寸為估算，請在列印前核對實機。約 79 mm 是模擬路徑長度。
+## 加長底座版 Stable 117
+
+[列印用 STL](builtin/stable117/Kindle-QI10000-usb25-stable117.stl) · [完整組裝 GLB](builtin/stable117/Kindle-kit.glb) · [CAD 原始碼](builtin/stable117/dock.py)
+
+![組裝背面與底部凹槽](builtin/stable117/preview.png)
+
+支架外形為 104 × 117 × 84 mm。底座從 102 mm 向後延伸 15 mm，採圓弧後緣。Kindle 傾角 12°，槽底最低點距底面 25 mm。前擋板中央留出按鍵缺口。底面四個凹槽直徑 12.4 mm、深 1 mm，適用直徑 12 mm、厚 2 mm 的自黏防滑墊。
+
+此版尚未試印。列印時只需使用上方的支架 STL。組裝圖中的裝置、L 型接頭和線材為示意，請先核對實機尺寸及彎線空間。
+
+在 rack/builtin/stable117 目錄執行 `cad run dock.py` 重建 STL，再以 `blender -b -P side_view.py` 輸出 GLB、背面圖及底視圖。
+
+## 第五版
+
+[第五版 STL](builtin/Kindle-QI10000-builtin.stl) 和 [CAD 原始碼](builtin/dock.py)。尺寸單位為 mm，底座 104 × 114，穿線孔 24 × 70。這是尚未試印的原型，內建線出線點及接頭尺寸為估算，請在列印前核對實機。約 79 mm 是模擬路徑長度。
 
 ![正面](builtin/front.png)
 ![走線剖面](builtin/route.png)
