@@ -218,6 +218,13 @@ go_idle()
 play_station()
 {
 	want="play" fails=0 resume=""
+	# A zero hardware gain can leave the codec silent after restoring volume.
+	if [ "${volume}" -eq 0 ]; then
+		stop_player
+		level=0
+		report muted
+		return
+	fi
 	set_volume "${volume}"
 	report connecting
 	if [ -z "${DUMP}" ] && sed -n "$((station + 1))p" "${TMP}/stations" | grep -q m3u8 ; then
@@ -298,6 +305,10 @@ handle()
 		if [ "${want}" = "ring" ] && [ -n "${resume}" ] ; then
 			return
 		elif [ "${want}" = "play" ] ; then
+			if [ "${volume}" -eq 0 ] || [ "${level}" -eq 0 ]; then
+				play_station
+				return
+			fi
 			set_volume "${volume}"
 			[ -w "${SPEAKER}" ] || start_player
 			log "volume=${volume} speaker=$(cat "${SPEAKER}" 2>&1)"
@@ -419,6 +430,8 @@ while true ; do
 		continue
 	fi
 
+	# Keep polling commands and alarms while muted, without retrying the stream.
+	[ "${want}" != play ] || [ "${level}" -ne 0 ] || continue
 	ticks=$((ticks + 1))
 	if kill -0 "${player_pid}" 2>/dev/null && [ "${ticks}" -lt 40 -o -n "${heard}" ] ; then
 		if sounding ; then

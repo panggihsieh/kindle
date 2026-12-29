@@ -61,7 +61,7 @@ function radioStatus(state,i,stamp){audio={state:state,idx:i,stamp:stamp}}
 function radioText(){
 if(!mode)return '已停止';
 if(!audio||audio.stamp!==sent)return +new Date()-sent>15000?'播放程式沒有回應':'連線中…';
-return {connecting:'連線中…',playing:'播放中',testing:'喇叭測試中',retry:'重新連線中…',alarm:'鬧鐘響鈴中',failed:'無法播放，請換台或檢查 Wi-Fi'}[audio.state]||'已停止'}
+return {muted:'靜音',connecting:'連線中…',playing:'播放中',testing:'喇叭測試中',retry:'重新連線中…',alarm:'鬧鐘響鈴中',failed:'無法播放，請換台或檢查 Wi-Fi'}[audio.state]||'已停止'}
 function radio(){
 readRadio.shown=mode+radioText();
 var on=mode&&audio&&audio.stamp===sent&&(audio.state==='playing'||audio.state==='testing'),s='',i;
@@ -128,7 +128,7 @@ function readRadio(first){
 var s=document.createElement('script');
 s.onload=s.onerror=function(){
 s.parentNode.removeChild(s);
-if(first&&!sent&&audio&&names[audio.idx]&&/connecting|playing|retry/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
+if(first&&!sent&&audio&&names[audio.idx]&&/connecting|playing|retry|muted/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
 if(mode==='play'&&playing&&audio&&audio.stamp===sent&&audio.idx===idx){
  if(audio.state==='playing'){attempted={};plays.played(names[idx],sent)}
  if(audio.state==='failed'&&nextFavorite())return
@@ -368,7 +368,10 @@ def main():
  border:3px solid white;border-radius:50%;background:black;box-shadow:0 0 0 2px black}""")
     html = swap(html, '<div id="volumeRow">音量 <button class="bare" onclick="volume(-5)">−</button>',
                 '<div id="volumeRow"><button class="on vb" onclick="volume(-5)"><img alt="小聲" width="62" height="40" id="soft"></button>')
-    html = swap(html, 'class="bare" id="mute"', 'class="on vb" id="mute"')
+    html = swap(html, 'class="bare" id="mute" onclick="toggleMute()">靜音',
+                'class="on vb" id="mute" onclick="toggleMute()">'
+                '<img id="muteOff" alt="" width="46" height="40">'
+                '<img id="muteOn" alt="" width="46" height="40" style="display:none">')
     html = swap(html, '<button class="bare" onclick="volume(5)">＋</button>',
                 '<button class="on vb" onclick="volume(5)"><img alt="大聲" width="62" height="40" id="loud"></button>')
     html = swap(html, 'width:70%;text-align:left', 'width:53%;text-align:left')
@@ -376,7 +379,7 @@ def main():
                 '<button id="bell" onclick="alarms()"></button><button onclick="stations()">☰ 選台</button>')
     html = swap(html, '<span id="battery"></span> 電量未知', '<span id="battery"></span> <span id="level">讀取中</span>')
     html = swap(html, 'id("battery").innerHTML=icon("battery",38);',
-                BATTERY_JS + 'id("soft").src=icons.softer;id("loud").src=icons.louder;id("battery").innerHTML=icon("battery",24);readBattery();setInterval(readBattery,60000);')
+                BATTERY_JS + 'id("muteOff").src=icons.mute;id("muteOn").src=icons.unmute;id("soft").src=icons.softer;id("loud").src=icons.louder;id("battery").innerHTML=icon("battery",24);readBattery();setInterval(readBattery,60000);')
     # Larger calendar (as in the v.0.1.10 layout), paid for with a smaller clock.
     html = swap(html, '#grid td{height:30px;font-size:23px}', '#grid td{height:38px;font-size:27px}')
     html = swap(html, '#grid th{font-size:17px;height:26px}', '#grid th{font-size:20px;height:28px}')
@@ -388,7 +391,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.4.6')
+    html = swap(html, 'v.0.2.0', 'v.0.4.7')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
