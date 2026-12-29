@@ -34,6 +34,7 @@ CLEAR_CSS = '''#now{display:inline-block;width:340px;height:56px;margin-left:8px
 #music #fav{width:58px;height:56px;padding:0;margin-right:8px;font-size:32px;line-height:1;vertical-align:middle;touch-action:manipulation}
 #music #fav+button{vertical-align:middle;min-width:112px;height:56px;font-size:22px;font-weight:bold;touch-action:manipulation}
 #music #station,#music #state{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#music #state{height:26px;line-height:26px}#music #station{height:44px;line-height:44px;cursor:pointer;touch-action:manipulation}
+#timers{margin-top:6px;white-space:nowrap}#timers button{width:17%;height:46px;padding:0;margin:0 1%;vertical-align:middle;touch-action:manipulation}.full #timers{display:none}
 #extra #tabs{margin:6px 0}#extra #tabs button{min-width:84px;font-weight:bold;font-size:18px}
 #extra td button.star{width:19%;font-size:26px;margin:3px 0;vertical-align:middle;min-height:54px}
 #extra td button.tune{width:77%;margin:3px 1%;vertical-align:middle;min-height:54px;white-space:normal}
@@ -56,6 +57,27 @@ var savedStation=get('stationName','');
 idx=savedStation?names.indexOf(savedStation):[10].indexOf(idx);
 if(idx<0||idx>=names.length)idx=0;
 if(!savedStation)put('stationName',names[idx]);
+// Limits for listening, see radio.sh: work hours, or 1 to 4 hours and then stop.
+var timer=get('timer',''),timers=['work','1','2','3','4'];
+function setTimer(i){
+var waiting=mode==='play'&&audio&&audio.stamp===sent&&audio.state==='waiting';
+timer=timer===timers[i]?'':timers[i];put('timer',timer);
+// Leaving work hours outside of them stops the radio; a setting must not start the sound.
+if(waiting){playing=false;send('stop')}
+else{if(playing&&mode==='play'){polls=0;put('radio',order('play',vol))}radio()}}
+function showTimers(){
+var b=id('timers').getElementsByTagName('button'),i,on;
+for(i=0;i<5;i++){on=timer===timers[i]?'on':'';
+if(b[i]._on===on)continue;
+b[i]._on=b[i].className=on;b[i].setAttribute('aria-pressed',on?'true':'false');
+b[i].innerHTML=icon('timer'+i+on,40)}}
+// Start of the next work hours, for the time the radio waits.
+function workStart(){
+var d=now(),day=d.getUTCDay(),t=d.getUTCHours()*60+d.getUTCMinutes(),today=day>0&&day<6;
+if(today&&t<480)return '08:00';
+if(today&&t<810)return '13:30';
+do day=(day+1)%7;while(day===0||day===6);
+return '週'+days.charAt(day)+' 08:00'}
 var audio=null,sent=0,polls=0,volTimer=null,mode='',plays=stationOrder('msStationPlays');
 idx=plays.initial(names,idx);
 function radioStatus(state,i,stamp){audio={state:state,idx:i,stamp:stamp}}
@@ -87,6 +109,7 @@ n.style.height='auto';i=n.offsetHeight;n.style.height='';n.style.paddingTop=i<40
 function radioText(){
 if(!mode)return '已停止';
 if(!audio||audio.stamp!==sent)return +new Date()-sent>15000?'播放程式沒有回應':'連線中…';
+if(audio.state==='waiting')return '等待 '+workStart();
 return {muted:'靜音',connecting:'連線中…',playing:'播放中',testing:'喇叭測試中',retry:'重新連線中…',alarm:'鬧鐘響鈴中',failed:'無法播放，請換台或檢查 Wi-Fi'}[audio.state]||'已停止'}
 function radio(){
 readRadio.shown=mode+radioText()+program();
@@ -96,7 +119,7 @@ var fav=plays.starred(names[idx]);id('fav').innerHTML=fav?'★':'☆';id('fav').
 id('fav').setAttribute('aria-label',fav?'取消收藏':'加入收藏');
 id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
-showRadio();updateVolume();
+showRadio();updateVolume();showTimers();
 // Refit only when the station name takes more or fewer lines, not on every status change.
 s=id('station').offsetHeight;if(s&&Math.abs(s-stationHeight)>6){stationHeight=s;fit()}}
 // Keep a single pass through favorites for each user play request.
@@ -113,7 +136,8 @@ for(j=1;j<=list.length;j++){
 return false}
 function send(a,v,continuing){
 if(!continuing)attempted={};
-sent=Math.max(+new Date(),sent+1);polls=0;mode=a==='stop'?'':a;put('radio',a+','+idx+','+(v===undefined?vol:v)+','+sent);radio()}
+sent=Math.max(+new Date(),sent+1);polls=0;mode=a==='stop'?'':a;put('radio',order(a,v===undefined?vol:v));radio()}
+function order(a,v){return a+','+idx+','+v+','+sent+(a==='play'&&timer?','+timer:'')}
 function toggle(){playing=!playing;send(playing?'play':'stop')}
 var previewVoice=null;
 function testSound(){
@@ -150,14 +174,14 @@ function hear(k){playing=false;send(k,bell[1])}
 })();
 function volume(n){adjustVolume(n);
 // Same stamp as the running station: radio.sh then only changes the volume.
-if(playing){clearTimeout(volTimer);volTimer=setTimeout(function(){if(playing)put('radio','play,'+idx+','+vol+','+sent)},300)}}
+if(playing){clearTimeout(volTimer);volTimer=setTimeout(function(){if(playing)put('radio',order('play',vol))},300)}}
 function change(n){idx=plays.step(names,idx,n);put('stationName',names[idx]);if(playing)send('play');else radio()}
 function choose(i){idx=i;put('stationName',names[idx]);playing=true;send('play');home()}
 function readRadio(first){
 var s=document.createElement('script');
 s.onload=s.onerror=function(){
 s.parentNode.removeChild(s);
-if(first&&!sent&&audio&&names[audio.idx]&&/connecting|playing|retry|muted/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
+if(first&&!sent&&audio&&names[audio.idx]&&/connecting|playing|retry|muted|waiting/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
 if(mode==='play'&&playing&&audio&&audio.stamp===sent&&audio.idx===idx){
  if(audio.state==='playing'){attempted={};plays.played(names[idx],sent)}
  if(audio.state==='failed'&&nextFavorite())return
@@ -240,7 +264,7 @@ if(s===layouts[layouts.length-1])return;
 layouts.push(s);if(layouts.length>16)layouts.splice(4,1);
 localStorage.setItem('mslayout',layouts.join('|'));
 if(view)return;
-var ids=['date','cal','state','station','bell','fav','play','now','volumeTouch','mute','city','forecast','app'],o=[full?'full':'home'],i,r;
+var ids=['date','cal','state','station','bell','fav','play','now','volumeTouch','mute','timers','city','forecast','app'],o=[full?'full':'home'],i,r;
 for(i=0;i<ids.length;i++){r=id(ids[i]);if(r){r=r.getBoundingClientRect();o.push(ids[i]+' '+[r.left,r.top,r.right,r.bottom].map(Math.round).join(' '))}}
 localStorage.setItem('msparts'+(full?1:0),o.join('|'))
 }catch(e){}}
@@ -385,6 +409,25 @@ def bell_icon():
     return drawn((50, 50), paint)
 
 
+def timer_icon(hours, on):
+    """A briefcase for work hours (0), or a stopwatch with the number of hours."""
+    def paint(d):
+        if not hours:
+            d.rounded_rectangle((52, 22, 108, 70), radius=10, outline=0, width=11)
+            d.rounded_rectangle((10, 46, 150, 142), radius=12, fill=0)
+            d.rectangle((10, 90, 150, 97), fill=255)
+            d.rectangle((68, 82, 92, 106), fill=255)
+            d.rectangle((74, 88, 86, 100), fill=0)
+            return
+        d.rectangle((62, 2, 98, 14), fill=0)
+        d.rectangle((73, 12, 87, 26), fill=0)
+        d.line((124, 28, 140, 44), fill=0, width=13)
+        d.ellipse((14, 20, 146, 152), outline=0, width=11)
+        font = ImageFont.truetype('LXGWWenKaiTC-Medium.ttf', 100)
+        d.text((80, 87), str(hours), font=font, anchor='mm', fill=0, stroke_width=4, stroke_fill=0)
+    return drawn((40, 40), paint, invert=on)
+
+
 def episode(station):
     """Address and title of the latest public episode at build time, with an offline fallback."""
     from urllib.request import Request, urlopen
@@ -477,6 +520,10 @@ def main():
                 '<img id="muteOn" alt="" width="46" height="40" style="display:none">')
     html = swap(html, '<button class="bare" onclick="volume(5)">＋</button>',
                 '<button class="on vb" onclick="volume(5)"><img alt="大聲" width="62" height="40" id="loud"></button>')
+    html = swap(html, '</button></div></div>\n<div id="extra">', '</button></div>\n<div id="timers">' + ''.join(
+        f'<button aria-label="{label}" onclick="setTimer({i})"></button>' for i, label in enumerate(
+            ('只在工作時間播放', '播放 1 小時後停止', '播放 2 小時後停止', '播放 3 小時後停止', '播放 4 小時後停止')))
+        + '</div></div>\n<div id="extra">')
     html = swap(html, 'width:70%;text-align:left', 'width:44%;text-align:left')
     html = swap(html, '<td style="text-align:right"><button onclick="stations()">', '<td style="text-align:right;white-space:nowrap"><button onclick="stations()">')
     html = swap(html, '<button onclick="stations()">☰ 選台</button>',
@@ -495,7 +542,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.6')
+    html = swap(html, 'v.0.2.0', 'v.0.5.7')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
@@ -514,7 +561,9 @@ function readBattery(){""")
     html = swap(html, '__ICONS__', json.dumps(dict(json.loads(bt.icons), logo=bold_logo(), bell=bell_icon(),
                                                      mute=mute_icon(False), unmute=mute_icon(True),
                                                      softer=speaker_icon(1, False), louder=speaker_icon(3, True),
-                                                     **{'wifi'+str(i): wifi_icon(i) for i in range(4)})))
+                                                     **{'wifi'+str(i): wifi_icon(i) for i in range(4)},
+                                                     **{f'timer{i}{on}': timer_icon(i, on)
+                                                        for i in range(5) for on in ('', 'on')})))
 
     app = OUT / 'meishan'
     app.mkdir(parents=True, exist_ok=True)

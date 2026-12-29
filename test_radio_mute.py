@@ -14,7 +14,8 @@ class RadioMuteTests(unittest.TestCase):
         functions = source[source.index('set_volume()'):source.index('# ---- Main loop')]
         script = functions + r"""
 set -eu
-total=20 station=7 stamp=10 want=play level=19 volume=19 DUMP=ok engine=""
+total=20 station=7 stamp=10 want=play level=19 volume=19 DUMP=ok engine="" timer="" until="" reported="" resume=""
+UPTIME=/proc/uptime
 log_memory() { :; }
 stop_player() { running=no; }
 start_player() { running=yes; }

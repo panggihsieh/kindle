@@ -3,13 +3,16 @@
 #
 # The page stores a command in its localStorage; this reads it with sqlite3 and
 # answers through radio.js:
-#   play,<station>,<volume>,<stamp>    same stamp again: only change the volume
+#   play,<station>,<volume>,<stamp>[,<timer>]
+#                                      same stamp again: only change volume and timer
 #   stop | test | birds | insects      stop, or play a local sound once
 #   quiet                              end a ringing alarm; the radio carries on
 # Alarms are stored as "<hourly><sound>,<volume>,<alarm>,<alarm>,<alarm>":
 #   hourly 0 off, 1 from 07:00 to 22:00, 2 all day; sound b birds (i, insects, is an
 #   old setting and plays birds too);
 #   alarm HHMM, sound, 1 on or 0 off, for example 0630b1.
+# The timer limits how long the radio plays: "work" is only in work hours (it waits and
+# goes on by itself), 1 to 4 stops it after that many hours.
 # Only stations listed in stations.txt can be played.
 # emergency.sh runs a copy from /tmp so no file stays open on the USB storage.
 
@@ -19,6 +22,7 @@ TMP="/tmp/meishan-radio"
 FIFO="${TMP}/pipe"
 GSTLOG="${TMP}/gst.log"
 STAT="${TMP}/stat"
+UPTIME="/proc/uptime"
 PCM="/proc/asound/card0/pcm0p/sub0/status"
 SPEAKER="/sys/devices/system/wm8962_codec_diags_volume/wm8962_codec_diags_volume0/wm8962_codec_diags_volume"
 HEADSET="/sys/devices/system/wm8962_headset/wm8962_headset0/wm8962_headset"
@@ -47,10 +51,11 @@ if [ -f "${APP_DIR}/radio-stream" ] ; then
 fi
 total="$(grep -c http "${TMP}/stations")"
 
-want="stop" station=0 volume=55 stamp=0          # want: stop, play or ring (a local sound)
+want="stop" station=0 volume=55 stamp=0          # want: stop, play, wait (for work hours) or
+                                                 # ring (a local sound)
 sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current sound
 source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP="" frozen=""
-title=""
+title="" timer="" until="" worked=""              # until: uptime at which the timer ends
 active="" fallback=""                             # active: the Rust player is in use now
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "${APP_DIR}/radio.log" ; }
@@ -308,6 +313,12 @@ go_idle()
 
 play_station()
 {
+	if [ "${timer}" = "work" ] && ! work_time ; then
+		go_idle
+		want="wait"
+		report waiting
+		return
+	fi
 	want="play" fails=0 resume="" reconnect=0 fallback="" title=""
 	# A zero hardware gain can leave the codec silent after restoring volume.
 	if [ "${volume}" -eq 0 ]; then
@@ -345,6 +356,53 @@ end_ring()
 	fi
 }
 
+# ---- Timer ----
+
+# Monday to Friday, 08:00-12:00 and 13:30-17:00. The page shows the same hours.
+work_time()
+{
+	case "$(date '+%w%H%M')" in
+		[1-5]0[89]??|[1-5]1[01]??|[1-5]13[3-5]?|[1-5]1[4-6]??) return 0 ;;
+	esac
+	return 1
+}
+
+# Counts from now, unless the same timer is already running. The uptime is used because
+# the clock can be set while the radio plays.
+set_timer()
+{
+	case "$1" in work|[1-4]) ;; *) set -- "" ;; esac
+	read -r up rest < "${UPTIME}"
+	up="${up%%.*}"
+	[ "$1" != "${timer}" ] || [ -z "${until}" ] || [ "${up}" -ge "${until}" ] || return 0
+	timer="$1" until="" worked=""
+	case "$1" in [1-4]) until=$((up + $1 * 3600)) ;; esac
+}
+
+# Work hours can only begin or end with a new minute.
+check_timer()
+{
+	case "${want}" in play|wait) ;; *) return ;; esac
+	case "${timer}" in
+		work)
+			[ "${checked}" != "${worked}" ] || return
+			worked="${checked}"
+			if work_time ; then
+				[ "${want}" = "wait" ] || return
+			else
+				[ "${want}" = "play" ] || return
+			fi
+			log "timer: work hours changed"
+			play_station ;;
+		[1-4])
+			read -r up rest < "${UPTIME}"
+			[ "${up%%.*}" -ge "${until}" ] || return
+			log "timer: stopped after ${timer} h"
+			go_idle
+			report stopped ;;
+	esac
+}
+
 # ---- Alarms ----
 
 check_alarms()
@@ -369,7 +427,7 @@ check_alarms()
 		esac
 	done
 	[ -n "${file}" ] || return
-	[ "${want}" != "play" ] || resume=1
+	case "${want}" in play|wait) resume=1 ;; esac
 	log "alarm ${minute} ${file}"
 	ring "${file}" "$2" alarm
 }
@@ -391,7 +449,10 @@ handle()
 	case "$3" in 0?*) return ;; esac
 	[ "$2" -lt "${total}" ] && [ "$3" -le 100 ] || return
 	if [ "$1,$2,$4" = "play,${station},${stamp}" ] ; then
+		# The timer has just stopped this play: a volume change must not start it again.
+		[ "${want}" != "stop" ] || return
 		volume="$3"
+		set_timer "${5:-}"
 		if [ "${want}" = "ring" ] && [ -n "${resume}" ] ; then
 			return
 		elif [ "${want}" = "play" ] ; then
@@ -399,6 +460,7 @@ handle()
 				play_station
 				return
 			fi
+			[ "${volume}" -ne "${level}" ] || return
 			set_volume "${volume}"
 			[ -w "${SPEAKER}" ] || start_player
 			log "volume=${volume} speaker=$(cat "${SPEAKER}" 2>&1)"
@@ -407,7 +469,13 @@ handle()
 	fi
 	case "$1" in
 		play)
+			# Another station, chosen by hand or after a failure, keeps the time left.
+			case "${want},${resume},${reported%%,*}" in
+				play,*|ring,1,*|stop,,failed) ;;
+				*) until="" ;;
+			esac
 			station="$2" volume="$3" stamp="$4"
+			set_timer "${5:-}"
 			play_station ;;
 		stop)
 			station="$2" stamp="$4"
@@ -511,13 +579,14 @@ while true ; do
 			handle "${command}"
 			continue
 		fi
-	elif [ "${want}" = "play" ] ; then
+		check_timer
+	elif [ "${want}" = "play" ] || [ "${want}" = "wait" ] ; then
 		# Storage is lent to a computer over USB: the radio stops, alarms still ring.
 		go_idle
 		reported=""
 	fi
 
-	if [ "${want}" = "stop" ] ; then
+	if [ "${want}" = "stop" ] || [ "${want}" = "wait" ] ; then
 		[ -n "${reported}" ] || [ ! -f "${APP_DIR}/index.html" ] || report stopped
 		continue
 	fi

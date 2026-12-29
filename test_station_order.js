@@ -130,3 +130,37 @@ test('no favorites or a lone failed favorite cannot loop',()=>{
     assert.equal(a.idx,0)
   }
 })
+
+test('the timer goes with every play command, and leaving work hours never starts the sound',()=>{
+  const a=prepare(), stored={}
+  a.put=(key,value)=>{stored[key]=value}
+  const timer=()=>stored.radio.split(',')[4]
+  a.setTimer(2)
+  assert.equal(stored.timer,'2')
+  assert.equal(stored.radio,undefined)
+  a.toggle()
+  const stamp=a.sent
+  assert.equal(stored.radio,`play,0,55,${stamp},2`)
+  a.setTimer(4)
+  assert.equal(stored.radio,`play,0,55,${stamp},4`)
+  a.setTimer(4)
+  assert.equal(stored.radio,`play,0,55,${stamp}`)
+  a.setTimer(0)
+  assert.equal(timer(),'work')
+  a.radioStatus('waiting',0,stamp)
+  a.setTimer(1)
+  assert.match(stored.radio,/^stop,0,55,\d+$/)
+  assert.equal(a.playing,false)
+  assert.equal(stored.timer,'1')
+})
+
+test('show when the next work hours begin',()=>{
+  const a=prepare()
+  a.days='日一二三四五六';a.pad=n=>(n<10?'0':'')+n
+  // 2026-12-28 is a Monday. The page keeps local time in the UTC fields.
+  for(const [day,time,expected] of [[28,'06:30','08:00'],[28,'12:00','13:30'],[28,'17:00','週二 08:00'],
+    [29,'07:59','08:00'],[32,'17:00','週一 08:00'],[33,'09:00','週一 08:00'],[34,'23:59','週一 08:00']]){
+    const [h,m]=time.split(':');a.now=()=>new Date(Date.UTC(2026,11,day,h,m))
+    assert.equal(a.workStart(),expected)
+  }
+})
