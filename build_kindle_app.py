@@ -70,7 +70,21 @@ id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]
 id('play').innerHTML=playing?'Ⅱ':'▶';
 for(i=0;i<17;i++)s+='<i style="height:'+(on?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';
 id('bars').innerHTML=s;id('fill').style.width=vol+'%';id('vol').innerHTML=vol+'%'}
-function send(a,v){sent=+new Date();polls=0;mode=a==='stop'?'':a;put('radio',a+','+idx+','+(v===undefined?vol:v)+','+sent);radio()}
+// Keep a single pass through favorites for each user play request.
+var attempted={};
+function nextFavorite(){
+var list=plays.rank(names).favorites,start=list.indexOf(idx),j,candidate;
+attempted[idx]=true;
+for(j=1;j<=list.length;j++){
+ candidate=list[(start+j)%list.length];
+ if(!attempted[candidate]){
+  idx=candidate;put('stationName',names[idx]);send('play',vol,true);return true
+ }
+}
+return false}
+function send(a,v,continuing){
+if(!continuing)attempted={};
+sent=Math.max(+new Date(),sent+1);polls=0;mode=a==='stop'?'':a;put('radio',a+','+idx+','+(v===undefined?vol:v)+','+sent);radio()}
 function toggle(){playing=!playing;send(playing?'play':'stop')}
 var previewVoice=null;
 function testSound(){
@@ -115,8 +129,11 @@ var s=document.createElement('script');
 s.onload=s.onerror=function(){
 s.parentNode.removeChild(s);
 if(first&&!sent&&audio&&names[audio.idx]&&/connecting|playing|retry/.test(audio.state)){sent=audio.stamp;playing=true;mode='play';idx=audio.idx}
-if(mode==='play'&&playing&&audio&&audio.state==='playing'&&audio.stamp===sent&&audio.idx===idx)plays.played(names[idx],sent);
-if(mode&&audio&&audio.stamp===sent&&/stopped|failed/.test(audio.state)){playing=false;if(audio.state==='stopped')mode=''}
+if(mode==='play'&&playing&&audio&&audio.stamp===sent&&audio.idx===idx){
+ if(audio.state==='playing'){attempted={};plays.played(names[idx],sent)}
+ if(audio.state==='failed'&&nextFavorite())return
+}
+if(mode&&audio&&audio.stamp===sent&&audio.idx===idx&&/stopped|failed/.test(audio.state)){playing=false;if(audio.state==='stopped')mode=''}
 if(mode+radioText()!==readRadio.shown)radio()};
 s.src='radio.js?'+(+new Date());document.body.appendChild(s)}
 function pollRadio(){

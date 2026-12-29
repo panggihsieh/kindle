@@ -7,7 +7,7 @@ function prepare(store=new Map()){
   const context={
     localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},
     get:(key,fallback)=>fallback,put:()=>{},id:()=>({addEventListener(){}}),
-    idx:0,playing:false,
+    idx:0,vol:55,playing:false,
     document:{addEventListener(){},createElement(){return {}},body:{appendChild(s){s.parentNode={removeChild(){}};s.onload()}}}
   }
   vm.createContext(context)
@@ -78,4 +78,55 @@ test('favorites persist in star order and do not change station IDs',()=>{
   assert(!b.menu.includes('★ 收藏'))
   assert.equal(p.initial(b.names,2),2)
   assert.deepEqual(b.names,['A','B','C','D'])
+})
+
+test('failed stations rotate once in star order, wrap and stop',()=>{
+  const a=prepare()
+  for(const name of ['D','B','C'])a.plays.toggleStar(name)
+  const commands=[]
+  a.put=(key,value)=>{if(key==='radio')commands.push(value.split(',')[1])}
+  a.idx=1;a.playing=true;a.send('play')
+  const first=a.sent
+  function report(state,i=a.idx,stamp=a.sent){a.radioStatus(state,i,stamp);a.readRadio(false)}
+  report('retry')
+  report('failed')
+  report('failed',1,first)
+  report('failed',0)
+  assert.equal(a.playing,true)
+  assert.equal(a.idx,2)
+  report('failed')
+  report('failed')
+  report('failed')
+  assert.deepEqual(commands,['1','2','3'])
+  assert.equal(a.playing,false)
+})
+
+test('nonstar failure selects first favorite and successful playback stays there',()=>{
+  const a=prepare()
+  a.plays.toggleStar('C');a.plays.toggleStar('B')
+  a.playing=true;a.send('play')
+  function report(state){a.radioStatus(state,a.idx,a.sent);a.readRadio(false)}
+  report('failed')
+  assert.equal(a.idx,2)
+  const stamp=a.sent
+  for(const state of ['connecting','retry','playing','playing','alarm','playing'])report(state)
+  assert.equal(a.sent,stamp)
+  assert.equal(a.idx,2)
+  report('failed')
+  assert.equal(a.idx,1)
+  a.toggle()
+  report('failed')
+  assert.equal(a.idx,1)
+  assert.equal(a.playing,false)
+})
+
+test('no favorites or a lone failed favorite cannot loop',()=>{
+  for(const lone of [true,false]){
+    const a=prepare()
+    if(lone)a.plays.toggleStar('A')
+    a.playing=true;a.send('play')
+    a.radioStatus('failed',0,a.sent);a.readRadio(false)
+    assert.equal(a.playing,false)
+    assert.equal(a.idx,0)
+  }
 })
