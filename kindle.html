@@ -9,24 +9,22 @@
 #clock #date span{font-size:.68em;vertical-align:middle}
 #clock #date b{display:block;font-size:42px;line-height:1.1;margin-top:3px}
 #solar{display:none}
-/* Tapping the clock hides the calendar; clock, radio and weather then fill the screen. */
+/* Tapping the clock hides the calendar. Below the title, the clock then gets half of the
+   screen, the radio and the weather a quarter each; fit() shares out the height. */
 .full #clock table,.full #clock tbody,.full #clock tr,.full #clock td{display:block;width:100%!important}
-.full #time{font-size:160px}
-.full #clock #date{font-size:29px;line-height:1.5}
-.full #clock #date b{display:inline;font-size:38px;margin:0}
-.full #clock #date #solar{display:inline;font-size:33px;margin-right:16px}
+.full #time{font-size:186px;line-height:1.04em;margin:11px 0 14px;-webkit-transform:scale(1,1.12);transform:scale(1,1.12)}
+.full #time b{width:.65em}
+.full #clock #date{font-size:36px;line-height:1.15}
+.full #clock #date span{left:0!important}
+.full #clock #date b{display:inline;font-size:50px;margin:0 0 0 12px}
+.full #clock #date #solar{display:block;font-size:50px}
 /* Round wall clock: dial on the left, dates on the right. */
-#dial{display:none;width:250px;height:250px;vertical-align:middle}.round #dial{display:inline-block}.round #time{display:none}
+#dial{display:none;width:325px;height:325px;vertical-align:middle}.round #dial{display:inline-block}.round #time{display:none}
 .round #clock table{display:table}.round #clock tbody{display:table-row-group}.round #clock tr{display:table-row}
-.round #clock td{display:table-cell;width:50%!important;vertical-align:middle}
-.round #clock #date #solar{display:block;font-size:42px;margin:0 0 14px}.round #clock #date b{display:block;font-size:64px;margin-top:4px}
-.full #music table,.full #music tbody,.full #music tr,.full #music td{display:block;width:100%!important;text-align:center!important}
-.full #station{font-size:36px}.full #state{font-size:19px}
-.full #music #bell,.full #music #fav,.full #music #fav+button{height:62px;margin:4px 6px}
-.full #music #bell{min-width:104px}.full #music #fav{width:104px;font-size:40px}.full #music #fav+button{min-width:180px;font-size:28px}
-.full #controls button{font-size:30px;min-width:96px;min-height:56px;vertical-align:middle}
-.full #forecast td{font-size:22px;line-height:1.3}.full #forecast strong{font-size:25px}
-.full #forecast td>img:first-of-type{display:block;width:46px;height:46px;margin:2px auto}
+.round #clock td{display:table-cell;width:57%!important;vertical-align:middle}.round #clock #date{width:43%!important;font-size:28px}
+.round #clock #date #solar{white-space:normal;font-size:54px;margin-bottom:12px}.round #clock #date b{display:block;font-size:62px;margin:6px 0 0}
+.full #music td:first-child{width:52%!important}
+.full #forecast td{font-size:20px;line-height:1.3}.full #forecast strong{font-size:23px}
 </style>
 <div id="app">
 <table id="head"><tr><td><button class="bare" onclick="home()"><span id="battery"></span> 電量未知</button></td><td><button id="logo" class="bare" onclick="settings()">大南五甲邦基師</button></td><td>v.0.2.0<br>免越獄主畫面</td></tr></table>
@@ -97,7 +95,7 @@ g.fillStyle='#fff';g.beginPath();g.arc(0,0,6,0,2*Math.PI,false);g.fill()}
 function rebuild(k){var t=id(k).getElementsByTagName('table')[0];t.style.display='none';t.offsetHeight;t.style.display=''}
 function display(k){
 var look=!k&&full?'full'+(get('round','0')==='1'&&id('dial').getContext?' round':''):'';
-view=k;if(id('app').className!==look){id('app').className=look;rebuild('clock');rebuild('music')}dial();for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=k?(k===rows[i]?'block':'none'):full&&rows[i]==='cal'?'none':'block';r.className=k===rows[i]?'big':''}
+view=k;if(id('app').className!==look){id('app').className=look;rebuild('clock')}dial();for(var i=0;i<3;i++){var r=id(rows[i]);r.style.display=k?(k===rows[i]?'block':'none'):full&&rows[i]==='cal'?'none':'block';r.className=k===rows[i]?'big':''}
 id('extra').style.display=k==='extra'?'block':'none';id('back').style.display=k?'block':'none';window.scrollTo(0,0)}
 function home(){display('');month=0;draw()}
 function toggleFull(){full=!full;put('full',full?'1':'0');home()}

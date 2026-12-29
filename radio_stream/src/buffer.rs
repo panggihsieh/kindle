@@ -5,6 +5,7 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub const CHUNK: usize = 16 * 1024;
+const MAX_TITLES: usize = 20;
 
 struct State {
     chunks: VecDeque<Vec<u8>>,
@@ -12,6 +13,8 @@ struct State {
     cap: usize,
     total: u64,
     ended: bool,
+    /// Titles with the place in the stream where they start.
+    titles: VecDeque<(u64, String)>,
 }
 
 pub struct Buffer {
@@ -22,7 +25,7 @@ pub struct Buffer {
 impl Buffer {
     pub fn new(cap: usize) -> Self {
         Buffer {
-            state: Mutex::new(State { chunks: VecDeque::new(), len: 0, cap, total: 0, ended: false }),
+            state: Mutex::new(State { chunks: VecDeque::new(), len: 0, cap, total: 0, ended: false, titles: VecDeque::new() }),
             changed: Condvar::new(),
         }
     }
@@ -82,6 +85,28 @@ impl Buffer {
         }
     }
 
+    /// Remembers a title for the audio that is added next.
+    pub fn title(&self, text: String) {
+        let mut s = self.lock();
+        let at = s.total;
+        s.titles.push_back((at, text));
+        if s.titles.len() > MAX_TITLES {
+            s.titles.pop_front();
+        }
+    }
+
+    /// The latest title whose audio has reached the decoder, once. The download can be
+    /// half a minute ahead, so showing titles as they arrive would be too early.
+    pub fn title_due(&self) -> Option<String> {
+        let mut s = self.lock();
+        let played = s.total - s.len as u64;
+        let mut due = None;
+        while s.titles.front().map_or(false, |t| t.0 < played) {
+            due = s.titles.pop_front().map(|t| t.1);
+        }
+        due
+    }
+
     pub fn set_cap(&self, cap: usize) {
         self.lock().cap = cap;
         self.changed.notify_all();
@@ -131,6 +156,23 @@ mod tests {
         }
         assert_eq!(n, 1_000_000);
         writer.join().unwrap();
+    }
+
+    #[test]
+    fn titles_wait_for_their_audio() {
+        let b = Buffer::new(100_000);
+        b.title("one".into());
+        b.push(&[1; 20_000]);
+        b.title("two".into());
+        b.push(&[2; 30_000]);
+        assert_eq!(b.title_due(), None);
+        b.pop();
+        assert_eq!(b.title_due().as_deref(), Some("one"));
+        assert_eq!(b.title_due(), None);
+        b.pop();
+        assert_eq!(b.title_due().as_deref(), Some("two"));
+        (0..1000).for_each(|n| b.title(n.to_string()));
+        assert_eq!(b.lock().titles.len(), MAX_TITLES);
     }
 
     #[test]

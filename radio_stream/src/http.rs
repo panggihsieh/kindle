@@ -1,13 +1,15 @@
-//! A small HTTP client: fixed limits everywhere, redirects, chunked replies.
+//! A small HTTP client: fixed limits everywhere, redirects, chunked replies, station titles.
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-const CONNECT: Duration = Duration::from_secs(8);
+// Old kernels repeat a lost first packet after about 3 and 9 seconds.
+const CONNECT: Duration = Duration::from_secs(12);
 const SILENCE: Duration = Duration::from_secs(12);
 const MAX_LINE: u64 = 8 * 1024;
 const MAX_HEADERS: usize = 100;
+const MAX_TITLE: usize = 160;
 
 pub fn bad(text: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::Other, text.into())
@@ -21,8 +23,17 @@ enum Body {
     Curl(Child),
 }
 
+/// Titles sent between the audio: after every `every` bytes come one length byte and
+/// 16 times that many bytes of text. They must not reach the decoder.
+struct Titles {
+    every: u64,
+    left: u64,
+    new: Option<String>,
+}
+
 pub struct Response {
     body: Body,
+    titles: Option<Titles>,
     pub url: String,
     pub content_type: String,
 }
@@ -32,6 +43,25 @@ impl Response {
     pub fn finite(&self) -> bool {
         matches!(self.body, Body::Plain(_, Some(_)) | Body::Curl(_))
     }
+
+    /// A title that arrived with the last read; it belongs to the audio of that read.
+    pub fn take_title(&mut self) -> Option<String> {
+        self.titles.as_mut()?.new.take()
+    }
+}
+
+/// The text of StreamTitle='...'; in a title block. Empty if the station cleared it.
+fn title(block: &[u8]) -> Option<String> {
+    let block = block.split(|b| *b == 0).next().unwrap_or(block);
+    // Stations that do not send UTF-8 use Latin-1.
+    let text = match std::str::from_utf8(block) {
+        Ok(t) => t.to_string(),
+        Err(_) => block.iter().map(|b| *b as char).collect(),
+    };
+    let rest = &text[text.find("StreamTitle='")? + 13..];
+    let end = rest.find("';").or_else(|| rest.rfind('\'')).unwrap_or(rest.len());
+    let clean: String = rest[..end].chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    Some(clean.trim_matches(|c| c == ' ' || c == '-').chars().take(MAX_TITLE).collect())
 }
 
 /// A read timeout is reported as "try again", which says little in a log.
@@ -56,10 +86,28 @@ fn line(r: &mut BufReader<TcpStream>) -> io::Result<String> {
 
 impl Read for Response {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let Some(t) = &mut self.titles else { return self.body.read(buf) };
+        if t.left == 0 {
+            let mut size = [0];
+            self.body.read_exact(&mut size)?;
+            let mut block = vec![0; size[0] as usize * 16];
+            self.body.read_exact(&mut block)?;
+            t.left = t.every;
+            t.new = title(&block).or(t.new.take());
+        }
+        let max = (buf.len() as u64).min(t.left) as usize;
+        let n = self.body.read(&mut buf[..max])?;
+        t.left -= n as u64;
+        Ok(n)
+    }
+}
+
+impl Read for Body {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
         }
-        match &mut self.body {
+        match self {
             Body::Plain(r, None) => r.read(buf).map_err(silence),
             Body::Plain(_, Some(0)) => Ok(0),
             Body::Plain(r, Some(left)) => {
@@ -172,7 +220,7 @@ fn curl(url: &str) -> io::Result<Response> {
         .stdout(Stdio::piped());
     crate::sys::die_with_parent(&mut cmd);
     let child = cmd.spawn()?;
-    Ok(Response { body: Body::Curl(child), url: url.to_string(), content_type: String::new() })
+    Ok(Response { body: Body::Curl(child), titles: None, url: url.to_string(), content_type: String::new() })
 }
 
 pub fn get(url: &str) -> io::Result<Response> {
@@ -187,13 +235,14 @@ pub fn get(url: &str) -> io::Result<Response> {
         let mut stream = connect(host, port)?;
         // One write: some servers only look at the first packet.
         let request = format!(
-            "GET {slash}{path} HTTP/1.1\r\nHost: {shown}\r\nUser-Agent: KindleRadio/1.0\r\nAccept: */*\r\nConnection: close\r\n\r\n"
+            "GET {slash}{path} HTTP/1.1\r\nHost: {shown}\r\nUser-Agent: KindleRadio/1.0\r\nAccept: */*\r\nIcy-MetaData: 1\r\nConnection: close\r\n\r\n"
         );
         stream.write_all(request.as_bytes())?;
         let mut r = BufReader::with_capacity(8 * 1024, stream);
         let first = line(&mut r)?;
         let code: u16 = first.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or_else(|| bad("not an HTTP reply"))?;
         let (mut length, mut chunked, mut location, mut kind) = (None, false, None, String::new());
+        let mut every = 0;
         for n in 0.. {
             if n == MAX_HEADERS {
                 return Err(bad("too many headers"));
@@ -209,6 +258,7 @@ pub fn get(url: &str) -> io::Result<Response> {
                 "transfer-encoding" => chunked = value.to_ascii_lowercase().contains("chunked"),
                 "location" => location = Some(value.to_string()),
                 "content-type" => kind = value.to_ascii_lowercase(),
+                "icy-metaint" => every = value.parse().unwrap_or(0),
                 _ => {}
             }
         }
@@ -220,7 +270,8 @@ pub fn get(url: &str) -> io::Result<Response> {
                 } else {
                     Body::Plain(r, length)
                 };
-                return Ok(Response { body, url, content_type: kind });
+                let titles = (every > 0).then(|| Titles { every, left: every, new: None });
+                return Ok(Response { body, titles, url, content_type: kind });
             }
             _ => return Err(bad(format!("server answered {code}"))),
         }
@@ -231,6 +282,20 @@ pub fn get(url: &str) -> io::Result<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn titles() {
+        let of = |b: &[u8]| title(b);
+        assert_eq!(of(b"StreamTitle='William Byrd - Earle of Oxford's Marche';StreamUrl='x';\0\0").unwrap(), "William Byrd - Earle of Oxford's Marche");
+        assert_eq!(of("StreamTitle=' - \u{5929}\u{4f7f}';".as_bytes()).unwrap(), "\u{5929}\u{4f7f}");
+        assert_eq!(of(b"StreamTitle='Ma m\xe8re l'oye';").unwrap(), "Ma m\u{e8}re l'oye");
+        assert_eq!(of(b"StreamTitle='';").unwrap(), "");
+        assert_eq!(of(b"StreamTitle='cut off").unwrap(), "cut off");
+        assert_eq!(of(b"StreamTitle='a\r\nb';").unwrap(), "a  b");
+        assert_eq!(of(format!("StreamTitle='{}';", "\u{5929}".repeat(500)).as_bytes()).unwrap().chars().count(), MAX_TITLE);
+        assert_eq!(of(b"StreamUrl='x';"), None);
+        assert_eq!(of(b""), None);
+    }
 
     #[test]
     fn addresses() {

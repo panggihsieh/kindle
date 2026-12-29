@@ -1,6 +1,8 @@
 //! Radio player for the Kindle calendar, started by radio.sh:
 //!
 //!   radio-stream <address> <status file> [volume 0.0-1.0]
+//! The current title goes to <status file>.title in percent-encoding.
+//!
 //!   radio-stream --check      prints "ok" if this system can run it
 //!
 //! Downloads a station into a small buffer and feeds the system's own decoder
@@ -72,11 +74,22 @@ fn download(url: &str, buffer: &Buffer) -> io::Result<bool> {
     }
     let mut buf = [0u8; 8 * KB];
     loop {
-        match r.read(&mut buf)? {
-            0 => return Ok(r.finite()),
-            n => buffer.push(&buf[..n]),
+        let n = r.read(&mut buf)?;
+        if let Some(title) = r.take_title() {
+            buffer.title(title);
         }
+        if n == 0 {
+            return Ok(r.finite());
+        }
+        buffer.push(&buf[..n]);
     }
+}
+
+/// Only letters, digits, "-", "." and "%": safe in a shell script and in the page.
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b == b'-' || b == b'.' { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect()
 }
 
 /// Keeps a station coming in, reconnecting a limited number of times.
@@ -221,6 +234,7 @@ fn main() {
     let pid = decoder.id().to_string();
     let (mut seconds, mut low, mut lowest, mut most) = (0u64, 0, free, 0);
     let mut settled = None;
+    let mut title = String::new();
     loop {
         thread::sleep(Duration::from_secs(1));
         seconds += 1;
@@ -233,6 +247,14 @@ fn main() {
                 stop(None, 0, "finished");
             }
             stop(None, 4, &format!("decoder stopped: {result}"));
+        }
+        if let Some(new) = buffer.title_due().filter(|t| *t != title) {
+            title = new;
+            // Written aside first, so radio.sh never reads half a title.
+            let part = format!("{status}.part");
+            if std::fs::write(&part, encode(&title) + "\n").is_ok() {
+                let _ = std::fs::rename(&part, format!("{status}.title"));
+            }
         }
         free = available();
         lowest = lowest.min(free);
@@ -275,6 +297,13 @@ mod tests {
         assert!(running_out(3_000, 9_000));
         assert!(!leaking(60_000, 50_000));
         assert!(leaking(60_000, 20_000));
+    }
+
+    #[test]
+    fn titles_are_harmless_in_scripts() {
+        assert_eq!(encode("A-b.9 \u{5929}"), "A-b.9%20%E5%A4%A9");
+        let nasty = encode("');alert(1)//$(reboot)`x`\\\"\n</script>");
+        assert!(nasty.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.%".contains(&b)), "{nasty}");
     }
 
     #[test]

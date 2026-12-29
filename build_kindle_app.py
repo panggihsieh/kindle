@@ -23,7 +23,7 @@ try{kindle.appmgr.ongo=function(){kindle.chrome.setTitleBar('','日曆電台')}}
 '''
 
 # E-ink: solid black, heavier strokes, no line across the digits, no stray button edges.
-CLEAR_CSS = '''#app{position:absolute;left:2px;top:0;margin:0}#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
+CLEAR_CSS = '''#now{display:inline-block;width:350px;height:42px;margin-left:8px;overflow:hidden;vertical-align:middle;text-align:left;font-weight:bold;font-size:17px;line-height:21px;word-wrap:break-word}#app{position:absolute;left:2px;top:0;margin:0}#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
 #grid td,#forecast td,#vol,#state,small,#info,#level{font-weight:bold}#head td:last-child{font-size:15px;font-weight:bold}
 #head td{vertical-align:middle}
 #head td:first-child button,#wifi{font:bold 15px Arial,sans-serif;white-space:nowrap;vertical-align:middle}
@@ -50,7 +50,7 @@ setTimeout(function(){f.parentNode.removeChild(f)},500)}
 
 # Replaces the simulated radio. Commands go to radio.sh through localStorage and
 # its answers come back as radio.js; "stamp" pairs an answer with its command.
-RADIO_JS = '''var names=__NAMES__,regions=__REGIONS__,groups=__GROUPS__,group=__GROUP__,verifiedCount=__VERIFIED_COUNT__;
+RADIO_JS = '''var names=__NAMES__,regions=__REGIONS__,groups=__GROUPS__,group=__GROUP__,verifiedCount=__VERIFIED_COUNT__,titles=__TITLES__;
 // Migrate the v0.4.0 station number once. Store the name across future reorders.
 var savedStation=get('stationName','');
 idx=savedStation?names.indexOf(savedStation):[10].indexOf(idx);
@@ -59,20 +59,30 @@ if(!savedStation)put('stationName',names[idx]);
 var audio=null,sent=0,polls=0,volTimer=null,mode='',plays=stationOrder('msStationPlays');
 idx=plays.initial(names,idx);
 function radioStatus(state,i,stamp){audio={state:state,idx:i,stamp:stamp}}
+// Programme or song as sent by the station, else the episode of a podcast.
+var nowTitle='';
+function radioTitle(t){try{nowTitle=decodeURIComponent(t)}catch(e){nowTitle=''}}
+function program(){
+var t=mode==='play'&&audio&&audio.stamp===sent&&audio.idx===idx&&audio.state==='playing'?nowTitle||titles[idx]||'':'';
+return t===names[idx]?'':t}
+// At most two lines. The text comes from outside, so it is never used as HTML.
+function showProgram(){
+var n=id('now'),t=program(),k=t.length;
+n.innerHTML='';n.appendChild(document.createTextNode(t));
+while(n.scrollHeight>n.clientHeight+3&&k>8){k-=4;n.firstChild.nodeValue=t.substring(0,k)+'…'}}
 function radioText(){
 if(!mode)return '已停止';
 if(!audio||audio.stamp!==sent)return +new Date()-sent>15000?'播放程式沒有回應':'連線中…';
 return {muted:'靜音',connecting:'連線中…',playing:'播放中',testing:'喇叭測試中',retry:'重新連線中…',alarm:'鬧鐘響鈴中',failed:'無法播放，請換台或檢查 Wi-Fi'}[audio.state]||'已停止'}
 function radio(){
-readRadio.shown=mode+radioText();
-var on=mode&&audio&&audio.stamp===sent&&(audio.state==='playing'||audio.state==='testing'),s='',i;
+readRadio.shown=mode+radioText()+program();
+var s;
 id('station').innerHTML=names[idx];
 var fav=plays.starred(names[idx]);id('fav').innerHTML=fav?'★':'☆';id('fav').className=fav?'on':'';
 id('fav').setAttribute('aria-label',fav?'取消收藏':'加入收藏');
 id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
-for(i=0;i<17;i++)s+='<i style="height:'+(on?Math.round(5+28*Math.abs(Math.sin(i*1.2+idx))):3)+'px"></i>';
-id('bars').innerHTML=s;updateVolume();
+showProgram();updateVolume();
 // Refit only when the station name takes more or fewer lines, not on every status change.
 s=id('station').offsetHeight;if(s&&Math.abs(s-stationHeight)>6){stationHeight=s;fit()}}
 // Keep a single pass through favorites for each user play request.
@@ -139,7 +149,7 @@ if(mode==='play'&&playing&&audio&&audio.stamp===sent&&audio.idx===idx){
  if(audio.state==='failed'&&nextFavorite())return
 }
 if(mode&&audio&&audio.stamp===sent&&audio.idx===idx&&/stopped|failed/.test(audio.state)){playing=false;if(audio.state==='stopped')mode=''}
-if(mode+radioText()!==readRadio.shown)radio()};
+if(mode+radioText()+program()!==readRadio.shown)radio()};
 s.src='radio.js?'+(+new Date());document.body.appendChild(s)}
 function pollRadio(){
 if(!mode||(audio&&audio.stamp===sent&&audio.state==='failed'))return;
@@ -219,10 +229,19 @@ localStorage.setItem('mslayout',layouts.join('|'))
 function fit(){
 var a=id('app'),size=screenSize||windowSize(),w=size[0]-4,h=size[1]-4,z;
 a.style.zoom=1;a.style.width='580px';
-// Without the calendar, spread the free height around the clock and the radio.
-var c=id('clock'),m=id('music'),gap;c.style.padding=m.style.padding='';
-if(full&&!view){gap=Math.floor((h-a.offsetHeight)/4);if(gap>0){c.style.padding=(5+gap)+'px 0';m.style.padding=(7+gap)+'px 0'}}
+var parts=['clock','music','weather'],base=[[5,5],[7,7],[5,0]],need=[],sum=0,room,share,i;
+for(i=0;i<3;i++)id(parts[i]).style.padding='';
 z=Math.max(.6,Math.min(1,w/580,h/a.offsetHeight));
+if(full&&!view){
+// Half for the clock, a quarter each for the radio and the weather. A part that needs more
+// than its share takes it from the others, so nothing is cut off.
+for(i=0;i<3;i++)sum+=need[i]=id(parts[i]).offsetHeight;
+room=Math.floor(h/z)-(a.offsetHeight-sum);
+if(room>sum){
+share=[0,Math.max(need[1],Math.floor(room/4)),Math.max(need[2],Math.floor(room/4))];
+share[0]=room-share[1]-share[2];
+if(share[0]<need[0]){share[0]=need[0];share[1]=need[1]+Math.floor((room-sum)/2);share[2]=need[2]+Math.floor((room-sum)/2)}
+for(i=0;i<3;i++){sum=(share[i]-need[i])/2;id(parts[i]).style.padding=Math.floor(base[i][0]+sum)+'px 0 '+Math.floor(base[i][1]+sum)+'px'}}}
 a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';window.scrollTo(0,0);noteLayout(z)}
 '''
 
@@ -315,26 +334,27 @@ def bell_icon():
     return drawn((50, 50), paint)
 
 
-def episode_url(station):
-    """Resolve the latest public episode at build time, keeping an offline fallback."""
+def episode(station):
+    """Address and title of the latest public episode at build time, with an offline fallback."""
     from urllib.request import Request, urlopen
     from xml.etree import ElementTree
     album = station.get('album')
     if album not in ('8125936', '8424399', '33244571'):
-        return station['url']
+        return station['url'], ''
     feed = 'https://www.ximalaya.com/album/' + album + '.xml'
     try:
         with urlopen(Request(feed, headers={'User-Agent': 'KindleRadio/1.0 (Podcast)'}), timeout=8) as response:
             for _, node in ElementTree.iterparse(response):
-                if node.tag != 'enclosure':
+                if node.tag != 'item':
                     continue
-                link = node.get('url', '')
+                enclosure = node.find('enclosure')
+                link = enclosure.get('url', '') if enclosure is not None else ''
                 if (link.startswith('https://jt.ximalaya.com/') and link.isascii()
                         and link.isprintable() and ' ' not in link and '.m4a?' in link):
-                    return link
+                    return link, ' '.join((node.findtext('title') or '').split())[:160]
     except (OSError, ValueError, ElementTree.ParseError) as error:
         print('Podcast refresh failed:', album, type(error).__name__)
-    return station['url']
+    return station['url'], ''
 
 
 def main():
@@ -376,14 +396,19 @@ def main():
     stations = json.loads(bt.read('kindle_app/stations.json'))
     verified_count = len(stations)
     stations.extend(json.loads(bt.read('kindle_app/stations_pending.json')))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for station, (url, title) in zip(stations, list(pool.map(episode, stations))):
+            station.update(url=url, title=title)
     groups = list(dict.fromkeys(s['group'] for s in stations))
     js = bt.read('station_order.js') + '\n' + RADIO_JS + ALARM_JS
-    for key, value in (('__VERIFIED_COUNT__', verified_count), ('__NAMES__', [s['name'] for s in stations]), ('__REGIONS__', [s['region'] for s in stations]),
+    for key, value in (('__VERIFIED_COUNT__', verified_count), ('__NAMES__', [s['name'] for s in stations]), ('__REGIONS__', [s['region'] for s in stations]), ('__TITLES__', [s.get('title', '') for s in stations]),
                        ('__GROUPS__', groups), ('__GROUP__', [groups.index(s['group']) for s in stations])):
         js = swap(js, key, json.dumps(value, ensure_ascii=False))
     start = html.index("var names=['")
     html = html[:start] + js + html[html.index('</script>', start):]
     html = swap(html, 'onclick="playing=!playing;radio()"', 'onclick="toggle()"')
+    html = swap(html, '<span id="bars"></span>', '<span id="now"></span>')
     html = swap(html, "radio();ping('ready');", "radio();readRadio(true);setInterval(pollRadio,2000);showBell();checkBell();setInterval(checkBell,2000);")
     html = swap(html, '<span id="meter"><b id="fill"></b></span>',
                 '<span id="volumeTouch"><span id="meter"><b id="fill"></b></span></span>')
@@ -419,7 +444,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.2')
+    html = swap(html, 'v.0.2.0', 'v.0.5.3')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
@@ -448,10 +473,7 @@ function readBattery(){""")
         script = Path('kindle_app', name).read_text(encoding='utf8')
         (target / name).write_text(script, encoding='utf8', newline='\n')
     # One address per line, in the same order as the names on the page.
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        links = list(pool.map(episode_url, stations))
-    (app / 'stations.txt').write_text(''.join(link + '\n' for link in links), encoding='ascii', newline='\n')
+    (app / 'stations.txt').write_text(''.join(s['url'] + '\n' for s in stations), encoding='ascii', newline='\n')
     shutil.copyfile('ClockTest.mp3', app / 'test.mp3')
     for name in ('birds', 'insects', 'birds-short', 'insects-short'):
         shutil.copyfile(f'kindle_app/{name}.mp3', app / f'{name}.mp3')

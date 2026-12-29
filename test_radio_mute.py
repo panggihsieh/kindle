@@ -56,11 +56,11 @@ case "$mode" in
     stalled) heard=1 reconnect=1 ;;
     live) url=http://example.invalid/live reconnect=1 ;;
 esac
-while [ "$want" = play ] && [ "$ticks" -lt 16 ]; do
+while [ "$want" = play ] && [ "$ticks" -lt 21 ]; do
 """ + loop + r"""
 [ "$state" = failed ]
 case "$mode" in
-    silent) [ "$ticks" = 15 ] ;;
+    silent) [ "$ticks" = 20 ] ;;
     live) [ "$ticks" = 3 ] ;;
     *) [ "$ticks" = 1 ] ;;
 esac

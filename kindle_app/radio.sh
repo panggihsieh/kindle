@@ -49,17 +49,29 @@ total="$(grep -c http "${TMP}/stations")"
 want="stop" station=0 volume=55 stamp=0          # want: stop, play or ring (a local sound)
 sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current sound
 source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP="" frozen=""
+title=""
 active="" fallback=""                             # active: the Rust player is in use now
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "${APP_DIR}/radio.log" ; }
 
 report()
 {
-	[ "$1,${station},${stamp}" = "${reported}" ] && return
-	echo "radioStatus('$1',${station},${stamp});" > "${APP_DIR}/radio.new" &&
+	news="$1,${station},${stamp}" before="${reported%,*}"
+	[ "${news},${title}" = "${reported}" ] && return
+	echo "radioStatus('$1',${station},${stamp});radioTitle('${title}');" > "${APP_DIR}/radio.new" &&
 		mv -f "${APP_DIR}/radio.new" "${APP_DIR}/radio.js" &&
-		reported="$1,${station},${stamp}"
-	log "$1 station=${station} volume=${level}"
+		reported="${news},${title}"
+	# A new title alone needs no line in the log.
+	[ "${news}" = "${before}" ] || log "$1 station=${station} volume=${level}"
+}
+
+# Current programme or song from the Rust player, percent-encoded. The text comes from
+# the station, so nothing but those characters may get into the page's script.
+read_title()
+{
+	title=""
+	[ ! -f "${STAT}.title" ] || read -r title < "${STAT}.title"
+	case "${title}" in *[!A-Za-z0-9%.-]*) title="" ;; esac
 }
 
 # Seconds since the page last showed a sign of life (every 30 s while playing).
@@ -216,7 +228,8 @@ stop_player()
 		kill -9 "${pid}" 2>/dev/null
 		wait "${pid}" 2>/dev/null
 	done
-	source_pid="" player_pid=""
+	source_pid="" player_pid="" title=""
+	rm -f "${STAT}.title"
 }
 
 start_player()
@@ -294,7 +307,7 @@ go_idle()
 
 play_station()
 {
-	want="play" fails=0 resume="" reconnect=0 fallback=""
+	want="play" fails=0 resume="" reconnect=0 fallback="" title=""
 	# A zero hardware gain can leave the codec silent after restoring volume.
 	if [ "${volume}" -eq 0 ]; then
 		stop_player
@@ -526,6 +539,7 @@ while true ; do
 				report "${ringing}"
 			else
 				reconnect=1
+				read_title
 				report playing
 			fi
 			case "${ticks}" in 5|15|30) log_memory ;; esac
@@ -534,7 +548,8 @@ while true ; do
 			continue
 		fi
 		silent=$((silent + 1))
-		[ "${silent}" -ge 15 ] || continue
+		# The Rust player may need 12 s to connect and 4 s to fill its buffer.
+		[ "${silent}" -ge 20 ] || continue
 		log "audio timeout station=${station}"
 		stop_player
 	fi
