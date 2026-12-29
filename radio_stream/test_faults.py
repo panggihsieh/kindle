@@ -33,30 +33,32 @@ def script(name,body):
     p=f'{T}/{name}'; open(p,'w').write('#!/bin/sh\n'+body+'\n'); os.chmod(p,0o755); return p
 SINK=script('sink','exec cat > "$OUT"'); SLOW=script('slow','exec sleep 100')
 CRASH=script('crash','head -c 5000 >/dev/null; exit 3')
-HOG=script('hog','exec python3 -c "import time;x=bytearray(80<<20);time.sleep(99)"')
-def meminfo(mb):
-    open(f'{T}/mem','w').write(f'MemFree: {mb*1024} kB\nBuffers: 0 kB\nCached: 0 kB\n')
-def start(path,dec,tag):
-    env=dict(os.environ,RADIO_DECODER=dec,OUT=f'{T}/{tag}.out',RADIO_MEMINFO=f'{T}/mem')
+HOG=script('hog','exec python3 -c "import time;time.sleep(12);x=bytearray(80<<20);time.sleep(99)"')
+def meminfo(mb,tag=''):
+    open(f'{T}/mem{tag}','w').write(f'MemFree: {mb*1024} kB\nBuffers: 0 kB\nCached: 0 kB\n')
+def start(path,dec,tag,mem=''):
+    env=dict(os.environ,RADIO_DECODER=dec,OUT=f'{T}/{tag}.out',RADIO_MEMINFO=f'{T}/mem{mem}')
     return subprocess.Popen([BIN,f'http://127.0.0.1:{P}{path}',f'{T}/{tag}.stat'],env=env,stderr=subprocess.PIPE,text=True)
 def rss(pid): return int([l for l in open(f'/proc/{pid}/status') if l.startswith('VmRSS')][0].split()[1])
 bad=[]
 def expect(name,cond,info=''):
     print(('PASS ' if cond else 'FAIL ')+name,info); cond or bad.append(name)
-meminfo(100)
+meminfo(100); meminfo(3,'steady'); meminfo(20,'falling')
+steady=start('/fast',SLOW,'steady','steady'); falling=start('/fast',SLOW,'falling','falling'); began=time.time()
 runs={p:start(p,SINK,p[1:]) for p in ('/404','/html','/loop','/header','/file','/redir','/drop','/chunk')}
 crash=start('/fast',CRASH,'crash'); hog=start('/fast',HOG,'hog')
 for p,code in (('/404',1),('/html',1),('/loop',1),('/header',1),('/file',0),('/redir',0)):
     r=runs[p]; err=r.communicate(timeout=30)[1]; expect(f'{p} exits {code}',r.returncode==code,err.strip().splitlines()[0])
 for t in ('file','redir'): expect(f'{t} complete',open(f'{T}/{t}.out','rb').read()==b'd'*300000)
 err=crash.communicate(timeout=20)[1]; expect('decoder crash exits 4',crash.returncode==4,err.strip())
-err=hog.communicate(timeout=20)[1]; expect('decoder using too much memory is stopped',hog.returncode==76,err.strip())
+err=hog.communicate(timeout=30)[1]; expect('decoder using too much memory is stopped',hog.returncode==76,err.strip())
 s=start('/fast',SLOW,'slow'); time.sleep(3)
 a=rss(s.pid); expect('full buffer stays small',a<2500,f'{a} KB'); st=open(f'{T}/slow.stat').read(); print('  ',st.strip())
 meminfo(20); time.sleep(6); expect('limit shrinks to 128K at 20 MB','/128K' in open(f'{T}/slow.stat').read())
-meminfo(5); t=time.time(); err=s.communicate(timeout=20)[1]
-expect('stops when memory is critical',s.returncode==75,f'{err.strip()} after {time.time()-t:.0f}s')
-low=start('/fast',SINK,'low'); err=low.communicate(timeout=9)[1]; expect('does not start when memory is low',low.returncode==75,err.strip())
+s.kill(); s.wait()
+time.sleep(max(0,began+12-time.time())); meminfo(4,'falling'); t=time.time(); err=falling.communicate(timeout=20)[1]
+expect('stops when memory keeps falling',falling.returncode==75,f'{err.strip()} after {time.time()-t:.0f}s')
+expect('low but steady memory keeps playing',steady.poll() is None,f'{time.time()-began:.0f}s'); steady.kill(); steady.wait()
 meminfo(100); k=start('/fast',SLOW,'kill'); time.sleep(2)
 kids=subprocess.run(['pgrep','-P',str(k.pid)],capture_output=True,text=True).stdout.split(); k.send_signal(signal.SIGKILL); k.wait(); time.sleep(.5)
 expect('kill -9 leaves no decoder behind',kids and not any(os.path.exists(f'/proc/{c}') for c in kids),kids)

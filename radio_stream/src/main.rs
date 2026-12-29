@@ -5,7 +5,7 @@
 //!
 //! Downloads a station into a small buffer and feeds the system's own decoder
 //! (gst-launch-0.10). Every buffer has a fixed limit, and the limit shrinks when the
-//! Kindle runs short of memory. If memory gets critical the radio stops, so that the
+//! Kindle runs short of memory. If memory keeps falling the radio stops, so that the
 //! clock page keeps running.
 //!
 //! Exit codes: 0 finished, 1 station failed, 2 wrong use, 4 decoder stopped,
@@ -27,9 +27,10 @@ use std::time::{Duration, Instant};
 const KB: usize = 1024;
 const STACK: usize = 256 * KB;
 const PREBUFFER: usize = 24 * KB;
-/// Below this much available memory (KB) the radio does not start, or stops.
-const MIN_START: u64 = 10 * 1024;
-const MIN_RUN: u64 = 6 * 1024;
+/// Seconds until the decoder has loaded; memory is compared with that moment.
+const SETTLE: u64 = 10;
+/// Little available memory (KB). Normal on some systems, so only a further fall counts.
+const LOW: u64 = 6 * 1024;
 /// The decoder normally needs far less than this (KB).
 const MAX_DECODER: u64 = 48 * 1024;
 const MAX_RETRIES: u32 = 6;
@@ -42,6 +43,16 @@ fn buffer_limit(available_kb: u64) -> usize {
         32..=47 => 256 * KB,
         _ => 512 * KB,
     }
+}
+
+/// True if memory is low and has at least halved since playing settled.
+fn running_out(free: u64, settled: u64) -> bool {
+    free < LOW && free < settled / 2
+}
+
+/// True if the decoder is big and has at least doubled since playing settled.
+fn leaking(used: u64, settled: u64) -> bool {
+    used > MAX_DECODER && used > settled.saturating_mul(2)
 }
 
 fn available() -> u64 {
@@ -175,8 +186,8 @@ fn main() {
     let (url, status) = (args[0].clone(), args[1].clone());
     sys::yield_to_the_page();
     let mut free = available();
-    if free < MIN_START {
-        stop(None, 75, &format!("not started, only {free} KB of memory left"));
+    if free < LOW {
+        eprintln!("radio-stream: starting with only {free} KB of memory left");
     }
 
     let buffer = Arc::new(Buffer::new(buffer_limit(free)));
@@ -209,6 +220,7 @@ fn main() {
 
     let pid = decoder.id().to_string();
     let (mut seconds, mut low, mut lowest, mut most) = (0u64, 0, free, 0);
+    let mut settled = None;
     loop {
         thread::sleep(Duration::from_secs(1));
         seconds += 1;
@@ -227,11 +239,15 @@ fn main() {
         buffer.set_cap(buffer_limit(free));
         let decoder_kb = sys::used_by(&pid);
         most = most.max(decoder_kb);
-        if decoder_kb > MAX_DECODER {
+        if seconds == SETTLE {
+            settled = Some((free, decoder_kb));
+        }
+        let (free_then, decoder_then) = settled.unwrap_or((0, u64::MAX));
+        if leaking(decoder_kb, decoder_then) {
             stop(Some(decoder), 76, &format!("decoder used {decoder_kb} KB"));
         }
         // A single low reading can be a short peak.
-        low = if free < MIN_RUN { low + 1 } else { 0 };
+        low = if running_out(free, free_then) { low + 1 } else { 0 };
         if low >= 3 {
             stop(Some(decoder), 75, &format!("stopped, only {free} KB of memory left"));
         }
@@ -251,6 +267,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_real_shortage_stops_the_radio() {
+        assert!(!running_out(3_000, 4_000)); // always low, but steady
+        assert!(!running_out(20_000, 90_000)); // fell, but enough left
+        assert!(running_out(3_000, 9_000));
+        assert!(!leaking(60_000, 50_000));
+        assert!(leaking(60_000, 20_000));
+    }
 
     #[test]
     fn less_memory_means_a_smaller_buffer() {

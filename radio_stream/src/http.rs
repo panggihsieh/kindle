@@ -167,7 +167,7 @@ fn connect(host: &str, port: u16) -> io::Result<TcpStream> {
 
 fn curl(url: &str) -> io::Result<Response> {
     let mut cmd = Command::new("curl");
-    cmd.args(["-fsSL", "--connect-timeout", "8", "--speed-limit", "100", "--speed-time", "12", "--", url])
+    cmd.args(["-fsSL", "-A", "KindleRadio/1.0 (Podcast)", "--connect-timeout", "8", "--speed-limit", "100", "--speed-time", "12", "--", url])
         .stdin(Stdio::null())
         .stdout(Stdio::piped());
     crate::sys::die_with_parent(&mut cmd);

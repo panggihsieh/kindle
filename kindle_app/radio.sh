@@ -49,6 +49,7 @@ total="$(grep -c http "${TMP}/stations")"
 want="stop" station=0 volume=55 stamp=0          # want: stop, play or ring (a local sound)
 sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current sound
 source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP="" frozen=""
+active="" fallback=""                             # active: the Rust player is in use now
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "${APP_DIR}/radio.log" ; }
 
@@ -221,9 +222,10 @@ stop_player()
 start_player()
 {
 	stop_player
-	ticks=0 heard="" silent=0
+	ticks=0 heard="" silent=0 active=""
 	rm -f "${STAT}"
-	if [ -n "${engine}" ] && [ "${want}" != "ring" ] ; then
+	if [ -n "${engine}" ] && [ -z "${fallback}" ] && [ "${want}" != "ring" ] ; then
+		active=1
 		url="$(sed -n "$((station + 1))p" "${TMP}/stations")"
 		scale=""
 		[ -w "${SPEAKER}" ] || scale="$((level / 100)).$(printf '%04d' $((level * level % 10000)))"
@@ -292,7 +294,7 @@ go_idle()
 
 play_station()
 {
-	want="play" fails=0 resume="" reconnect=0
+	want="play" fails=0 resume="" reconnect=0 fallback=""
 	# A zero hardware gain can leave the codec silent after restoring volume.
 	if [ "${volume}" -eq 0 ]; then
 		stop_player
@@ -546,14 +548,32 @@ while true ; do
 		case "${url}" in
 			https://jt.ximalaya.com/*.m4a\?*)
 				# Never wait on a downloader still blocked after decoder exit.
-				if [ -n "${player_pid}" ] && { [ -n "${engine:-}" ] || ! kill -0 "${source_pid}" 2>/dev/null ; } &&
-				   wait "${player_pid}" && { [ -n "${engine:-}" ] || wait "${source_pid}" ; } ; then
+				if [ -n "${player_pid}" ] && { [ -n "${active:-}" ] || ! kill -0 "${source_pid}" 2>/dev/null ; } &&
+				   wait "${player_pid}" && { [ -n "${active:-}" ] || wait "${source_pid}" ; } ; then
 					player_pid="" source_pid=""
 					go_idle
 					report stopped
 					continue
 				fi ;;
 		esac
+	fi
+	if [ "${want}" = play ] && [ -n "${active:-}" ]; then
+		code=0
+		[ -z "${player_pid}" ] || wait "${player_pid}" || code=$?
+		player_pid=""
+		if [ "${code}" = 75 ]; then
+			# Memory was running out: stay stopped instead of filling it again.
+			log_memory "stopped to save memory: $(tail -n 1 "${GSTLOG}") "
+			go_idle
+			report stopped
+			continue
+		elif [ -z "${heard}" ] && [ "${reconnect}" = 0 ]; then
+			# No sound at all: this play gets one try with the old player.
+			log "radio-stream gave no sound (exit ${code}), trying the shell player: $(tail -n 3 "${GSTLOG}" | tr '\n' ' ')"
+			fallback=1
+			start_player
+			continue
+		fi
 	fi
 	fails=$((fails + 1))
 	log "player ended (try ${fails}): $(tail -n 3 "${GSTLOG}" | tr '\n' ' ')"
