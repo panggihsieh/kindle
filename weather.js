@@ -16,7 +16,6 @@ function symbol(path,size=24){
  return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
 }
 const thermometer=symbol('M13 18V6a3 3 0 0 1 6 0v12a6 6 0 1 1-6 0M16 12v13M22 7h4M22 12h3')
-const drop=symbol('M16 3Q6 16 6 20a10 10 0 0 0 20 0Q26 16 16 3ZM11 20q0 4 4 5',20)
 function sky(c){
  const sun='M10 16a6 6 0 1 0 12 0a6 6 0 1 0-12 0M16 2v4M16 26v4M2 16h4M26 16h4M6 6l3 3M23 23l3 3M6 26l3-3M23 9l3-3'
  const cloud='M8 20a6 6 0 0 1 0-12a9 9 0 0 1 17 2a5 5 0 0 1 0 10Z'
@@ -36,10 +35,7 @@ function renderWeather(d){
  const date=d.time[i],lo=d.temperature_2m_min[i],hi=d.temperature_2m_max[i],code=d.weather_code[i]
  if(!date||![lo,hi,code].every(Number.isFinite))return false
  const weekday='日一二三四五六'[new Date(date+'T12:00:00+08:00').getUTCDay()]
- const rain=d.rain_sum?.[i],showers=d.showers_sum?.[i]
- if(![rain,showers].every(Number.isFinite))return false
- const mm=Math.round((rain+showers)*10)/10
- html+='<div><span>'+(i?date.slice(5).replace('-','/'):'今天')+' 週'+weekday+'</span><strong>'+sky(code)+condition(code)+'</strong><b>'+thermometer+Math.round(lo)+'–'+Math.round(hi)+'°C</b><span title="預估日雨量">'+drop+mm+' mm</span></div>'
+ html+='<div><span>'+(i?date.slice(5).replace('-','/'):'今天')+' 週'+weekday+'</span><strong>'+sky(code)+condition(code)+'</strong><b>'+thermometer+Math.round(lo)+'–'+Math.round(hi)+'°C</b></div>'
  }
  $('forecast').innerHTML=html
  return true

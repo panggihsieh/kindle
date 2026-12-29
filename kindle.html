@@ -4,7 +4,7 @@
 @-webkit-keyframes turn{0%{-webkit-transform:scaleY(.3)}100%{-webkit-transform:scaleY(1)}}.flip{-webkit-animation:turn .45s ease-out}
 #cal{border-bottom:3px solid;padding:4px 0}#grid td{height:30px;font-size:23px}#grid th{font-size:17px;height:26px}#grid span{display:inline-block;width:30px;line-height:30px;border-radius:50%}#nav{font-weight:bold;font-size:23px}#nav td:first-child,#nav td:last-child{width:15%}#nav button{width:100%}
 #ym b{display:inline-block;vertical-align:middle;border-radius:50%;background:black;color:white;text-align:center}#grid th.today{font-size:30px;line-height:1.1;font-weight:bold}#ym b,#grid span.on{font-size:36px;font-weight:bold;width:48px;line-height:48px}
-#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#volumeRow button{width:60px;height:38px;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{width:25%;white-space:nowrap;border-left:1px solid;line-height:1.22;font-size:18px}#forecast td:first-child{border:0}#forecast strong{font-size:22px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
+#music{padding:7px 0;border-bottom:3px solid}#station{font-size:26px;font-weight:bold}#music button{min-width:60px}#controls{margin:4px 0}#bars{display:inline-block;width:220px;vertical-align:middle;height:36px;overflow:hidden}#bars i{display:inline-block;width:6px;margin:0 3px;background:black;vertical-align:middle}#volumeRow button{width:60px;height:38px;vertical-align:middle}#meter{display:inline-block;width:270px;height:10px;border:1px solid;vertical-align:middle;text-align:left}#meter b{display:block;height:100%;background:black}#weather{padding-top:5px}#forecast td{width:25%;white-space:nowrap;border-left:1px solid;line-height:1.22;font-size:22px}#forecast td:first-child{border:0;color:#999}#forecast td:first-child img{opacity:.4}#forecast strong{font-size:26px}#forecast img{vertical-align:middle;margin-right:4px}#forecast{margin:4px 0}#extra{display:none;min-height:390px;padding-top:15px}#extra button{margin:4px;min-height:46px}#extra h2{font-size:26px;margin:8px}#extra input{max-width:320px}#extra p{margin:14px 0}#extra td{vertical-align:top}#extra td button{font-size:18px;width:96%}#forecast a,a{color:black}#info{font-size:15px}#cal.big #grid td{height:66px}#music.big{padding:64px 0}#music.big #controls{margin:55px 0}#music.big #station{font-size:36px}
 #clock #date{font-size:21px;line-height:1.25;white-space:nowrap}
 #clock #date span{font-size:.68em;vertical-align:middle}
 #clock #date b{display:block;font-size:42px;line-height:1.1;margin-top:3px}
@@ -23,8 +23,8 @@
 .round #clock table{display:table}.round #clock tbody{display:table-row-group}.round #clock tr{display:table-row}
 .round #clock td{display:table-cell;width:57%!important;vertical-align:middle}.round #clock #date{width:43%!important;font-size:28px}
 .round #clock #date #solar{white-space:normal;font-size:1.93em;margin-bottom:12px}.round #clock #date b{display:block;font-size:2.21em;margin:6px 0 0}
-.full #music,.full #weather{line-height:1.2}.full #music td:first-child{width:52%!important}
-.full #forecast td{font-size:20px;line-height:1.25}.full #forecast strong{font-size:23px}
+.full #music,.full #weather{line-height:1.2}.full #music{padding:2px 0}.full #controls{margin:0}.full #music td:first-child{width:52%!important}
+.full #forecast td{font-size:25px;line-height:1.25}.full #forecast strong{font-size:31px}
 </style>
 <div id="app">
 <table id="head"><tr><td><button class="bare" onclick="home()"><span id="battery"></span> 電量未知</button></td><td><button id="logo" class="bare" onclick="settings()">大南五甲邦基師</button></td><td>v.0.2.0<br>免越獄主畫面</td></tr></table>
@@ -136,14 +136,13 @@ var s='<h2>預報地區</h2>',i;
 for(i=0;i<boot.places.length;i++){s+='<button style="width:'+(i===0?210:119)+'px" class="'+(city===i?'on':'')+'" onclick="pickCity('+i+')">'+boot.places[i]+'</button>';if(i===2)s+='<br>'}
 page(s+'<p>梅山鄉以梅北村為準，嘉義縣以太保市為準。</p>')}
 function weather(){
-var name=boot.places[city],w=boot.weather[name],s='<table><tr>',i,c,label,r,t,wd;
+var name=boot.places[city],w=boot.weather[name],s='<table><tr>',i,c,label,t,wd;
 id('city').innerHTML=name+' ▾ 四日預報';
 if(!w||w.time[0]!==iso(now())){id('forecast').innerHTML='預報待更新，請稍後重新整理';return}
 for(i=0;i<4;i++){
  c=w.weather_code[i];label=c===0?'☀ 晴':c<3?'☁ 多雲':c===3?'☁ 陰':c<=48?'≋ 霧':c<60?'☂ 毛毛雨':c<=67?'☂ 降雨':c<=77?'雪':c<95?'☂ 陣雨':'雷雨';
  t=w.time[i].split('-');wd=new Date(Date.UTC(+t[0],t[1]-1,+t[2])).getUTCDay();
- r=w.rain_sum[i]===null||w.showers_sum[i]===null?'—':Math.round((w.rain_sum[i]+w.showers_sum[i])*10)/10;
- s+='<td>'+(i?t[1]+'/'+t[2]:'今天')+' 週'+days.charAt(wd)+'<br>'+icon(c===0?'sun':c<=3?'cloud':c<=48?'mist':'rain',23)+label.replace(/^.* /,'')+'<br><strong>'+icon('temp',21)+Math.round(w.temperature_2m_min[i])+'–'+Math.round(w.temperature_2m_max[i])+'°C</strong><br>'+icon('drop',20)+r+' mm</td>'}
+ s+='<td>'+(i?t[1]+'/'+t[2]:'今天')+' 週'+days.charAt(wd)+'<br>'+icon(c===0?'sun':c<=3?'cloud':c<=48?'mist':'rain',28)+label.replace(/^.* /,'')+'<br><strong>'+icon('temp',24)+Math.round(w.temperature_2m_min[i])+'–'+Math.round(w.temperature_2m_max[i])+'°C</strong></td>'}
 id('forecast').innerHTML=s+'</tr></table>'}
 function txt(node,s){node.innerHTML='';node.appendChild(document.createTextNode(s))}
 function logo(){

@@ -7,7 +7,8 @@
 #   stop | test | birds | insects      stop, or play a local sound once
 #   quiet                              end a ringing alarm; the radio carries on
 # Alarms are stored as "<hourly><sound>,<volume>,<alarm>,<alarm>,<alarm>":
-#   hourly 0 off, 1 from 07:00 to 22:00, 2 all day; sound b birds, i insects;
+#   hourly 0 off, 1 from 07:00 to 22:00, 2 all day; sound b birds (i, insects, is an
+#   old setting and plays birds too);
 #   alarm HHMM, sound, 1 on or 0 off, for example 0630b1.
 # Only stations listed in stations.txt can be played.
 # emergency.sh runs a copy from /tmp so no file stays open on the USB storage.
@@ -360,13 +361,11 @@ check_alarms()
 	[ "$2" -le 100 ] || return
 	file=""
 	case "$1,${minute}" in
-		2b,??00|1b,0[7-9]00|1b,1?00|1b,2[0-2]00) file="birds-short" ;;
-		2i,??00|1i,0[7-9]00|1i,1?00|1i,2[0-2]00) file="insects-short" ;;
+		2[bi],??00|1[bi],0[7-9]00|1[bi],1?00|1[bi],2[0-2]00) file="birds-short" ;;
 	esac
 	for alarm in "$3" "$4" "$5" ; do
 		case "${alarm}" in
-			"${minute}b1") file="birds" ;;
-			"${minute}i1") file="insects" ;;
+			"${minute}"[bi]1) file="birds" ;;
 		esac
 	done
 	[ -n "${file}" ] || return

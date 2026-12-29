@@ -23,17 +23,17 @@ try{kindle.appmgr.ongo=function(){kindle.chrome.setTitleBar('','日曆電台')}}
 '''
 
 # E-ink: solid black, heavier strokes, no line across the digits, no stray button edges.
-CLEAR_CSS = '''#now{display:inline-block;width:350px;height:42px;margin-left:8px;overflow:hidden;vertical-align:middle;text-align:left;font-weight:bold;font-size:17px;line-height:21px;word-wrap:break-word}#app{position:absolute;left:2px;top:0;margin:0}#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
+CLEAR_CSS = '''#now{display:inline-block;width:340px;height:56px;margin-left:8px;overflow:hidden;vertical-align:middle;text-align:left;font-weight:bold;font-size:28px;line-height:28px;word-wrap:break-word}#app{position:absolute;left:2px;top:0;margin:0}#time i{display:none}#time b{background:#000}.bare{background:none;-webkit-appearance:none;-webkit-border-image:none}
 #grid td,#forecast td,#vol,#state,small,#info,#level{font-weight:bold}#head td:last-child{font-size:15px;font-weight:bold}
 #head td{vertical-align:middle}
 #head td:first-child button,#wifi{font:bold 15px Arial,sans-serif;white-space:nowrap;vertical-align:middle}
-#battery{display:inline-block;position:relative;vertical-align:middle;width:24px;height:24px;line-height:0}
+#level{font-size:22px;vertical-align:middle}#battery{display:inline-block;position:relative;vertical-align:middle;width:24px;height:24px;line-height:0}
 #battery i{position:absolute;left:3px;top:8px;height:8px;background:black}
 #fill{border:0}.vb{min-width:88px;height:52px;padding:4px 12px;vertical-align:middle}#meter{width:210px;height:16px;margin:0 10px}#vol{display:inline-block;width:56px}
 #music #bell{font:bold 15px/17px Arial,sans-serif;min-width:62px;height:56px;padding:0 5px;margin-right:8px;vertical-align:middle;touch-action:manipulation}
 #music #fav{width:58px;height:56px;padding:0;margin-right:8px;font-size:32px;line-height:1;vertical-align:middle;touch-action:manipulation}
 #music #fav+button{vertical-align:middle;min-width:112px;height:56px;font-size:22px;font-weight:bold;touch-action:manipulation}
-#music #station{cursor:pointer;line-height:1.35;touch-action:manipulation}
+#music #station,#music #state{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#music #state{height:26px;line-height:26px}#music #station{height:44px;line-height:44px;cursor:pointer;touch-action:manipulation}
 #extra #tabs{margin:6px 0}#extra #tabs button{min-width:84px;font-weight:bold;font-size:18px}
 #extra td button.star{width:19%;font-size:26px;margin:3px 0;vertical-align:middle;min-height:54px}
 #extra td button.tune{width:77%;margin:3px 1%;vertical-align:middle;min-height:54px;white-space:normal}
@@ -65,11 +65,25 @@ function radioTitle(t){try{nowTitle=decodeURIComponent(t)}catch(e){nowTitle=''}}
 function program(){
 var t=mode==='play'&&audio&&audio.stamp===sent&&audio.idx===idx&&audio.state==='playing'?nowTitle||titles[idx]||'':'';
 return t===names[idx]?'':t}
-// At most two lines. The text comes from outside, so it is never used as HTML.
-function showProgram(){
-var n=id('now'),t=program(),k=t.length;
+// Type and country, station name and programme, each as large as its place allows. The
+// places keep their height, so the page stays still when the station changes.
+function largest(e,size,least){
+e.style.fontSize=size+'px';
+while(e.scrollWidth>e.clientWidth&&size>least)e.style.fontSize=--size+'px'}
+// The programme gets two lines beside the buttons. Its text comes from outside, so it is
+// never used as HTML.
+function showRadio(){
+largest(id('state'),23,14);largest(id('station'),38,22);
+var n=id('now'),t=program(),k=t.length,size=28,b=id('controls').getElementsByTagName('button'),w=id('controls').clientWidth-28,i;
+for(i=0;i<b.length;i++)w-=b[i].offsetWidth+6;
+n.style.width=(w=Math.max(300,w))+'px';
+while(n.offsetTop>b[1].offsetTop+b[1].offsetHeight-6&&w>200)n.style.width=(w-=15)+'px';
+n.style.fontSize=n.style.paddingTop='';
 n.innerHTML='';n.appendChild(document.createTextNode(t));
-while(n.scrollHeight>n.clientHeight+3&&k>8){k-=4;n.firstChild.nodeValue=t.substring(0,k)+'…'}}
+while(n.scrollHeight>n.clientHeight+3&&size>21)n.style.fontSize=--size+'px';
+while(n.scrollHeight>n.clientHeight+3&&k>8){k-=4;n.firstChild.nodeValue=t.substring(0,k)+'…'}
+// A single line goes in the middle, level with the buttons.
+n.style.height='auto';i=n.offsetHeight;n.style.height='';n.style.paddingTop=i<40?'14px':''}
 function radioText(){
 if(!mode)return '已停止';
 if(!audio||audio.stamp!==sent)return +new Date()-sent>15000?'播放程式沒有回應':'連線中…';
@@ -82,7 +96,7 @@ var fav=plays.starred(names[idx]);id('fav').innerHTML=fav?'★':'☆';id('fav').
 id('fav').setAttribute('aria-label',fav?'取消收藏':'加入收藏');
 id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
-showProgram();updateVolume();
+showRadio();updateVolume();
 // Refit only when the station name takes more or fewer lines, not on every status change.
 s=id('station').offsetHeight;if(s&&Math.abs(s-stationHeight)>6){stationHeight=s;fit()}}
 // Keep a single pass through favorites for each user play request.
@@ -181,22 +195,22 @@ page(s+'<p>點 ☆ 收藏，點台名播放。收藏台優先。</p><button oncl
 
 # Alarm settings are kept as one string that radio.sh reads and rings by itself, see
 # the top of radio.sh. The page only edits it and shows a stop button while ringing.
-ALARM_JS = '''var bell=get('alarm','0b,70,0630b0,0700b0,2200i0').split(','),rung='',ringEnd=0;
+ALARM_JS = '''// Every alarm is a bird call; "i" is left from the time when insects could be chosen.
+var bell=get('alarm','0b,70,0630b0,0700b0,2200b0').replace(/i/g,'b').split(','),rung='',ringEnd=0;
 function saveBell(){put('alarm',bell.join(','));showBell();alarms()}
 function setBell(i,at,c){bell[i]=bell[i].substring(0,at)+c+bell[i].substring(at+1);saveBell()}
 function moveBell(i,n){var t=(Number(bell[i].substring(0,2))*60+Number(bell[i].substring(2,4))+n+1440)%1440;bell[i]=pad(Math.floor(t/60))+pad(t%60)+bell[i].substring(4);saveBell()}
 function bellVolume(n){bell[1]=Math.min(100,Math.max(10,Number(bell[1])+n));saveBell()}
 function pick(i,at,c,label){return '<button class="'+(bell[i].charAt(at)===c?'on':'')+'" onclick="setBell('+i+','+at+',\\''+c+'\\')">'+label+'</button>'}
-function sounds(i,at){return pick(i,at,'b','鳥叫')+pick(i,at,'i','蟲鳴')}
 function showBell(){
 var s=[],i;for(i=2;i<5;i++)if(bell[i].charAt(5)==='1')s.push(bell[i].substring(0,2)+':'+bell[i].substring(2,4));
 s.sort();id('bell').innerHTML=icon('bell',32)+'<br>'+(s.length?s[0]+(s.length>1?' 等'+s.length+'個':''):bell[0].charAt(0)!=='0'?'整點報時':'鬧鐘')}
 function alarms(){
-var s='<h2>鬧鐘</h2><table id="bells"><tr><td colspan="2">整點報時 '+pick(0,0,'0','關')+pick(0,0,'1','7–22 時')+pick(0,0,'2','全天')+' '+sounds(0,1)+'</td></tr>',i,on;
+var s='<h2>鬧鐘</h2><table id="bells"><tr><td colspan="2">整點報時 '+pick(0,0,'0','關')+pick(0,0,'1','7–22 時')+pick(0,0,'2','全天')+' <strong>鳥叫</strong></td></tr>',i,on;
 for(i=2;i<5;i++){on=bell[i].charAt(5)==='1';
 s+='<tr><td><button onclick="moveBell('+i+',-60)">−時</button><button onclick="moveBell('+i+',60)">＋時</button> <strong>'+bell[i].substring(0,2)+':'+bell[i].substring(2,4)+'</strong> <button onclick="moveBell('+i+',-5)">−分</button><button onclick="moveBell('+i+',5)">＋分</button></td>'
-+'<td>'+sounds(i,4)+'<button class="'+(on?'on':'')+'" onclick="setBell('+i+',5,'+(on?0:1)+')">'+(on?'已開':'已關')+'</button></td></tr>'}
-page(s+'</table><p><button class="on vb" onclick="bellVolume(-5)">'+icon('softer',62,40)+'</button> 鬧鐘音量 '+bell[1]+'% <button class="on vb" onclick="bellVolume(5)">'+icon('louder',62,40)+'</button></p><p>試聽 <button onclick="hear(\\'birds\\')">鳥叫</button><button onclick="hear(\\'insects\\')">蟲鳴</button></p><small>每天響一分鐘，聲音由小漸大。</small>')}
++'<td><strong>鳥叫</strong> <button class="'+(on?'on':'')+'" onclick="setBell('+i+',5,'+(on?0:1)+')">'+(on?'已開':'已關')+'</button></td></tr>'}
+page(s+'</table><p><button class="on vb" onclick="bellVolume(-5)">'+icon('softer',62,40)+'</button> 鬧鐘音量 '+bell[1]+'% <button class="on vb" onclick="bellVolume(5)">'+icon('louder',62,40)+'</button></p><p><button onclick="hear(\\'birds\\')">試聽鳥叫</button></p><small>每天響一分鐘，聲音由小漸大。</small>')}
 function checkBell(){
 var d=now(),t=pad(d.getUTCHours())+pad(d.getUTCMinutes()),i,f=id('ring');
 if(f&&+new Date()>ringEnd)f.parentNode.removeChild(f);
@@ -224,7 +238,11 @@ var a=id('app').getBoundingClientRect(),t=id('time').getElementsByTagName('b'),b
 s=[view||id('app').className||'home',window.innerWidth,window.innerHeight,screen.width,b.clientWidth,b.scrollWidth,window.pageXOffset,Math.round(a.left),Math.round(a.right),t.length?Math.round(t[0].getBoundingClientRect().left):'',t.length?Math.round(t[3].getBoundingClientRect().right):'',Math.round(z*1000),t.length?Math.round(t[0].getBoundingClientRect().top):'',t.length?Math.round(t[0].getBoundingClientRect().bottom):'',Math.round(id('music').getBoundingClientRect().top),Math.round(id('weather').getBoundingClientRect().top),need[1]||'',need[2]||''].join(' ');
 if(s===layouts[layouts.length-1])return;
 layouts.push(s);if(layouts.length>16)layouts.splice(4,1);
-localStorage.setItem('mslayout',layouts.join('|'))
+localStorage.setItem('mslayout',layouts.join('|'));
+if(view)return;
+var ids=['date','cal','state','station','bell','fav','play','now','volumeTouch','mute','city','forecast','app'],o=[full?'full':'home'],i,r;
+for(i=0;i<ids.length;i++){r=id(ids[i]);if(r){r=r.getBoundingClientRect();o.push(ids[i]+' '+[r.left,r.top,r.right,r.bottom].map(Math.round).join(' '))}}
+localStorage.setItem('msparts'+(full?1:0),o.join('|'))
 }catch(e){}}
 // Sizes the enlarged clock for a height; 0 removes the sizes again.
 function sizeClock(height){
@@ -240,30 +258,42 @@ for(date.style.fontSize=size+'px';size>18&&date.scrollWidth>date.clientWidth;dat
 if(b.length<4||!b[0].offsetHeight)return;
 // The digits fill the width and the height that is left above the date.
 y=Math.max(b[0].offsetHeight,height-date.offsetHeight-26);
-x=Math.min(2,(time.offsetWidth-2)/(b[3].offsetLeft+b[3].offsetWidth-b[0].offsetLeft));
+x=Math.min(2.4,(time.offsetWidth-2)/(b[3].offsetLeft+b[3].offsetWidth-b[0].offsetLeft));
 time.style.height=y+8+'px';
 time.style.webkitTransform=time.style.transform='scale('+x.toFixed(3)+','+(y/b[0].offsetHeight).toFixed(3)+')'}
+var parts=['clock','music','weather'],zooms={};
+// Lays the page out at a zoom; true if it is not too high. The enlarged clock needs three
+// fifths, so there the radio and the weather may each fill one fifth. It must be measured
+// at the real width: on a narrower page the Kindle's wider letters wrap the buttons.
+function fits(z,w,h,big){
+var a=id('app'),room=h/z,i,sum=0,n=[];
+a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';
+if(!big)return a.offsetHeight<=room;
+for(i=0;i<3;i++)sum+=n[i]=id(parts[i]).offsetHeight;
+return a.offsetHeight-sum+5*Math.max(n[1],n[2])<=room}
 function fit(){
-var a=id('app'),size=screenSize||windowSize(),w=size[0]-4,h=size[1]-4,z;
-a.style.zoom=1;a.style.width='580px';
-var parts=['clock','music','weather'],base=[[5,5],[7,7],[5,0]],need=[],share,rest,room,i;
-sizeClock(0);
+var a=id('app'),size=screenSize||windowSize(),w=size[0]-4,h=size[1]-4,z,big=full&&!view,key,low,high;
+var base=[[5,5],big?[2,2]:[7,7],[5,0]],need=[],share,rest,room,i;
+sizeClock(0);id('now').style.width='';
 for(i=0;i<3;i++)id(parts[i]).style.padding='';
-z=Math.max(.6,Math.min(1,w/580,h/a.offsetHeight));
-if(full&&!view){
-// Three fifths for the clock, one fifth each for the radio and the weather. The page gets
-// a little smaller if one of these two needs more than its fifth.
+if(view){a.style.zoom=1;a.style.width='580px';z=Math.max(.6,Math.min(1,w/580,h/a.offsetHeight))}
+else{
+// The largest size that fits. It is kept, so later calls need only one try.
+key=[big?get('round','0'):'home',w,h].join();z=zooms[key]||Math.min(1,w/580);
+if(!fits(z,w,h,big)){
+for(low=.45,high=1,i=0;i<6;i++){z=(low+high)/2;if(fits(z,w,h,big))low=z;else high=z}
+z=low}
+zooms[key]=z}
+a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';
+if(big){
 rest=a.offsetHeight;
 for(i=0;i<3;i++)rest-=need[i]=id(parts[i]).offsetHeight;
-z=Math.max(.6,Math.min(1,w/580,h/(rest+5*Math.max(need[1],need[2]))));
 room=Math.floor(h/z)-rest;
 share=[0,Math.max(need[1],Math.floor(room/5)),Math.max(need[2],Math.floor(room/5))];
 share[0]=room-share[1]-share[2];
-// Never wider than the window while measuring: the Kindle would change its window size.
-a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';
 sizeClock(share[0]);need[0]=id('clock').offsetHeight;
 for(i=0;i<3;i++){room=Math.max(-base[i][1],(share[i]-need[i])/2);id(parts[i]).style.padding=Math.floor(base[i][0]+room)+'px 0 '+Math.floor(base[i][1]+room)+'px'}}
-a.style.zoom=z;a.style.width=Math.floor(w/z)+'px';window.scrollTo(0,0);noteLayout(z,need)}
+showRadio();window.scrollTo(0,0);noteLayout(z,need)}
 '''
 
 # battery.sh writes battery.js, which calls battery(level, charging, unix time).
@@ -276,8 +306,8 @@ id('battery').innerHTML=icon('battery',24)+'<i style="width:'+Math.round(15*n/10
 id('level').innerHTML=(charging?'充電 ':'')+n+'%'}
 function readBattery(){
 var s=document.createElement('script'),old=id('battjs');if(old)old.parentNode.removeChild(old);
-if(battSeen&&Math.abs(+new Date()/1000-battSeen)>9000){battSeen=0;id('battery').innerHTML=icon('battery',24);id('level').innerHTML='電量讀取失敗'}
-s.onload=s.onerror=function(){if(!battSeen)id('level').innerHTML='電量讀取失敗'};s.id='battjs';s.src='battery.js?'+(+new Date());document.body.appendChild(s)}
+if(battSeen&&Math.abs(+new Date()/1000-battSeen)>9000){battSeen=0;id('battery').innerHTML=icon('battery',24);id('level').innerHTML='讀取失敗'}
+s.onload=s.onerror=function(){if(!battSeen)id('level').innerHTML='讀取失敗'};s.id='battjs';s.src='battery.js?'+(+new Date());document.body.appendChild(s)}
 '''
 
 
@@ -388,7 +418,7 @@ def main():
     # Plain HTTP: the Kindle Touch browser is too old for current TLS.
     api = ('http://api.open-meteo.com/v1/forecast?latitude=' + ','.join(map(str, lat))
            + '&longitude=' + ','.join(map(str, lon))
-           + '&daily=weather_code,temperature_2m_max,temperature_2m_min,rain_sum,showers_sum'
+           + '&daily=weather_code,temperature_2m_max,temperature_2m_min'
            + '&timezone=Asia%2FTaipei&forecast_days=4')
     boot = dict(stamp=int(now.timestamp()), lunar=lunar_table(now.date()),
                 places=list(bt.cities), weather=bt.weather, api=api)
@@ -465,7 +495,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.4')
+    html = swap(html, 'v.0.2.0', 'v.0.5.5')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
