@@ -70,7 +70,7 @@ var b=id('timers').getElementsByTagName('button'),i,on;
 for(i=0;i<5;i++){on=timer===timers[i]?'on':'';
 if(b[i]._on===on)continue;
 b[i]._on=b[i].className=on;b[i].setAttribute('aria-pressed',on?'true':'false');
-b[i].innerHTML=icon('timer'+i+on,40)}}
+b[i].innerHTML=icon('timer'+i+on,80,40)}}
 // Start of the next work hours, for the time the radio waits.
 function workStart(){
 var d=now(),day=d.getUTCDay(),t=d.getUTCHours()*60+d.getUTCMinutes(),today=day>0&&day<6;
@@ -172,6 +172,19 @@ function hear(k){playing=false;send(k,bell[1])}
  document.addEventListener('mousemove',move,false);
  document.addEventListener('mouseup',end,false)
 })();
+// Acts when the finger comes down. The browser drops the click of a tap that moves a
+// little or follows another one quickly, and then the button seems dead.
+function press(b,act){
+ var touched=0,done=false;
+ function down(e){
+  if(e.type==='touchstart')touched=+new Date();
+  else if(+new Date()-touched<1000)return;
+  done=true;act()
+ }
+ b.addEventListener('touchstart',down,false);
+ b.addEventListener('mousedown',down,false);
+ // The click of a press that has already acted; a click alone comes from a keyboard.
+ b.onclick=function(){if(done)done=false;else act()}}
 function volume(n){adjustVolume(n);
 // Same stamp as the running station: radio.sh then only changes the volume.
 if(playing){clearTimeout(volTimer);volTimer=setTimeout(function(){if(playing)put('radio',order('play',vol))},300)}}
@@ -410,22 +423,22 @@ def bell_icon():
 
 
 def timer_icon(hours, on):
-    """A briefcase for work hours (0), or a stopwatch with the number of hours."""
+    """A clock and a briefcase for work hours (0), or a dial with a quarter filled per hour."""
     def paint(d):
-        if not hours:
-            d.rounded_rectangle((52, 22, 108, 70), radius=10, outline=0, width=11)
-            d.rounded_rectangle((10, 46, 150, 142), radius=12, fill=0)
-            d.rectangle((10, 90, 150, 97), fill=255)
-            d.rectangle((68, 82, 92, 106), fill=255)
-            d.rectangle((74, 88, 86, 100), fill=0)
+        if hours:
+            d.ellipse((24, 16, 152, 144), outline=0, width=11)
+            d.pieslice((40, 32, 136, 128), -90, -90 + 90 * hours, fill=0)
+            font = ImageFont.truetype('LXGWWenKaiTC-Medium.ttf', 140)
+            d.text((236, 80), str(hours), font=font, anchor='mm', fill=0, stroke_width=4, stroke_fill=0)
             return
-        d.rectangle((62, 2, 98, 14), fill=0)
-        d.rectangle((73, 12, 87, 26), fill=0)
-        d.line((124, 28, 140, 44), fill=0, width=13)
-        d.ellipse((14, 20, 146, 152), outline=0, width=11)
-        font = ImageFont.truetype('LXGWWenKaiTC-Medium.ttf', 100)
-        d.text((80, 87), str(hours), font=font, anchor='mm', fill=0, stroke_width=4, stroke_fill=0)
-    return drawn((40, 40), paint, invert=on)
+        d.ellipse((12, 22, 128, 138), outline=0, width=12)
+        d.line((70, 46, 70, 82, 96, 96), fill=0, width=12, joint='curve')
+        d.rounded_rectangle((206, 26, 262, 70), radius=10, outline=0, width=11)
+        d.rounded_rectangle((164, 48, 304, 138), radius=12, fill=0)
+        d.rectangle((164, 88, 304, 95), fill=255)
+        d.rectangle((222, 80, 246, 104), fill=255)
+        d.rectangle((228, 86, 240, 98), fill=0)
+    return drawn((80, 40), paint, invert=on)
 
 
 def episode(station):
@@ -530,7 +543,7 @@ def main():
                 '<button id="bell" onclick="alarms()"></button><button id="fav" onclick="starNow()"></button><button onclick="stations()">☰ 選台</button>')
     html = swap(html, '<span id="battery"></span> 電量未知', '<span id="battery"></span> <span id="level">讀取中</span>')
     html = swap(html, 'id("battery").innerHTML=icon("battery",38);',
-                BATTERY_JS + 'id("muteOff").src=icons.mute;id("muteOn").src=icons.unmute;id("soft").src=icons.softer;id("loud").src=icons.louder;id("battery").innerHTML=icon("battery",24);readBattery();setInterval(readBattery,60000);')
+                BATTERY_JS + 'id("muteOff").src=icons.mute;id("muteOn").src=icons.unmute;id("soft").src=icons.softer;id("loud").src=icons.louder;press(id("soft").parentNode,function(){volume(-5)});press(id("loud").parentNode,function(){volume(5)});press(id("mute"),toggleMute);id("battery").innerHTML=icon("battery",24);readBattery();setInterval(readBattery,60000);')
     # Larger calendar (as in the v.0.1.10 layout), paid for with a smaller clock.
     html = swap(html, '#grid td{height:30px;font-size:23px}', '#grid td{height:38px;font-size:27px}')
     html = swap(html, '#grid th{font-size:17px;height:26px}', '#grid th{font-size:20px;height:28px}')
@@ -542,7 +555,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.7')
+    html = swap(html, 'v.0.2.0', 'v.0.5.8')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
