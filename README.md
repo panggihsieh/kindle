@@ -212,4 +212,6 @@ v.0.4.6 以後，日曆在前景時每 30 秒檢查一次防休眠設定，必�
 
 本專案的程式、文件、圖片與 3D 模型採用[創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際授權](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)（CC BY-NC-SA 4.0）。使用時請標示作者 panggihsieh 並附上本專案連結，不得用於商業目的，改作後須以相同授權分享。
 
+[打字機支架](rack/typewriter/README.md)改作自 Artem Novichkov 的 [Typewriter Kindle & E-Reader Stand](https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand)（CC BY-NC-SA 4.0），使用時請一併標示原作者。
+
 霞鶩文楷字型仍採用 [SIL OFL 1.1](OFL.txt)，不受此授權限制。電台節目、天氣資料與商標屬於各自的權利人。詳見 [LICENSE](LICENSE)。

@@ -20,7 +20,7 @@ class Gui(unittest.TestCase):
         self.assertEqual(code, 200, d)
         with urllib.request.urlopen(f'{URL}/files/{d["id"]}/both') as a:
             z = zipfile.ZipFile(io.BytesIO(a.read()))
-        self.assertEqual(z.namelist(), ['Kindle-typewriter-body.stl', 'Kindle-typewriter-roller.stl'])
+        self.assertEqual(z.namelist(), ['Kindle-typewriter-body.stl', 'Kindle-typewriter-roller.stl', 'ATTRIBUTION.txt'])
         raw = z.read('Kindle-typewriter-body.stl')
         self.assertEqual(len(raw), 84+50*struct.unpack('<I', raw[80:84])[0])
         v = {f[i:i+3] for f in struct.iter_unpack('<12fH', raw[84:]) for i in (3, 6, 9)}

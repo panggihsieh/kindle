@@ -1,0 +1,20 @@
+打字機支架 Typewriter dock for Kindle Touch and power bank
+作者 Author: panggihsieh  https://github.com/panggihsieh/kindle
+
+改作自 Adapted from:
+  "Typewriter Kindle & E-Reader Stand" by Artem Novichkov
+  https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand
+  授權 License: CC BY-NC-SA 4.0
+
+修改內容 Changes:
+  依原作造型重新建模，未包含原作的 STL 或 OpenSCAD 檔案。改為 Kindle Touch 尺寸，
+  加入 Home 鍵缺口、充電走線、後方行動電源座、分段滑軌，以及可調尺寸的 CAD 介面。
+  Remodelled after the original look; no original STL or OpenSCAD file is included.
+  Resized for Kindle Touch, with a home button window, cable route, rear power bank
+  dock, segmented slide lock and an adjustable CAD page.
+  原作者未替本改作背書。The original author does not endorse this adaptation.
+
+本改作授權 License of this adaptation:
+  CC BY-NC-SA 4.0  https://creativecommons.org/licenses/by-nc-sa/4.0/
+  使用或再改作時，請保留以上兩位作者的標示，不得用於商業目的，並以相同授權分享。
+  Keep both credits, no commercial use, share alike.

@@ -3,8 +3,9 @@
 Two parts: body (keys, Kindle slot, rear charging dock) and roller.
 X = width, Y = front to back, Z = up. Device positions match stable117.
 Sizes and fit clearances live in params.toml.
-Look inspired by Artem Novichkov's "Typewriter Kindle & E-Reader Stand"
-(printables.com/model/1886726); all geometry here is modelled from scratch.
+Adapted from "Typewriter Kindle & E-Reader Stand" by Artem Novichkov
+(printables.com/model/1886726), CC BY-NC-SA 4.0. Remodelled here, without the
+original files. Same license; see ATTRIBUTION.txt.
 """
 import json
 import os

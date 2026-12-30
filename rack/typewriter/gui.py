@@ -131,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as z:
                     for part in ('body', 'roller'):
                         z.write(out/FILES[part], FILES[part])
+                    z.write(HERE/'ATTRIBUTION.txt', 'ATTRIBUTION.txt')
                 return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{out.name}.zip')
         self.reply(404, {'error': 'not found'})
 

@@ -1,6 +1,8 @@
 # 打字機支架（兩件式，後方附充電座）
 
-造型參考 Artem Novichkov 的 [Typewriter Kindle & E-Reader Stand](https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand)，模型為 Kindle Touch 與 e-Power QI10000 重新繪製，未使用原作檔案。此版尚未試印。
+改作自 Artem Novichkov 的 [Typewriter Kindle & E-Reader Stand](https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand)（[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)）。依原作造型，為 Kindle Touch 與 e-Power QI10000 重新建模，並加入 Home 鍵缺口、充電走線、後方充電座與可調尺寸介面。專案不包含原作檔案，原作 STL 請到作者頁面下載。本改作同樣採用 CC BY-NC-SA 4.0，使用時請保留原作者與本專案的標示，見 [ATTRIBUTION.txt](ATTRIBUTION.txt)。
+
+此版尚未試印。
 
 ![正面](front.png)
 ![背面](rear.png)
