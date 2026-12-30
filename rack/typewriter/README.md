@@ -19,9 +19,9 @@
 
 ## CAD 介面
 
-雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選電子書機型會自動填入長寬厚，也可在表格自行調整，按「重建模型」後約 15 秒更新 3D 預覽，再下載機身與滾筒 STL。
+雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，按「重建模型」後約 15 秒更新 3D 預覽，再下載機身與滾筒 STL。
 
-| 單位 mm | Kindle | 可調範圍 | 電池 | 可調範圍 |
+| 單位 mm | 閱讀器 | 可調範圍 | 電池 | 可調範圍 |
 | --- | --- | --- | --- | --- |
 | 長度 | 172 | 130 到 260 | 148 | 70 到 220 |
 | 寬度 | 120 | 110 到 170 | 68 | 45 到 100 |
@@ -34,25 +34,26 @@
 
 需要 text-to-cad 的 `cad` 命令；3D 預覽需要網路。介面執行時可用 `python test_gui.py` 測試。
 
-## 各機型長寬厚
+## 建議機型
 
-行事曆與收音機程式目前只支援 Kindle Touch。其他機型只能參考尺寸來調整支架，尚未試印，充電孔位置也要自行核對。介面的下拉選單使用下表尺寸（`devices.json`），並只替有實體按鍵的機型保留滾筒缺口。Kindle 4 / 5 的按鍵較寬，仍會有部分被滾筒遮住。
+下拉選單（`devices.json`）只列 10 台電子紙閱讀器，條件是內建喇叭、有 Wi-Fi、支架放得下，並從查到的機型中挑上市價較低的。Kindle Touch 排第一，因為行事曆與收音機程式目前只支援它。其他機型都要另外移植程式，支架也尚未試印。
 
-| 機型 | 長 (mm) | 寬 (mm) | 厚 (mm) | 支架可調到 |
-| --- | --- | --- | --- | --- |
-| Kindle Touch | 172 | 120 | 10.1 | 可 |
-| Kindle 4 / 5 | 165 | 114 | 9 | 可 |
-| Kindle 7 | 170 | 119 | 10 | 可 |
-| Kindle 8 | 160 | 115 | 9.1 | 可 |
-| Kindle 10 | 160 | 113 | 8.7 | 可 |
-| Kindle 11 | 157.8 | 108.6 | 8 | 不可，太窄 |
-| Kindle Paperwhite 1 / 2 / 3 | 170 | 117 | 9 | 可 |
-| Kindle Paperwhite 4 | 167 | 116 | 8.2 | 可 |
-| Kindle Paperwhite 5 | 174 | 125 | 8.1 | 可 |
-| Kindle Paperwhite 6 | 176.7 | 127.6 | 7.8 | 可 |
-| Kindle Voyage | 163 | 114 | 8 | 可 |
+| 機型 | 長 (mm) | 寬 (mm) | 厚 (mm) | 上市價 | 系統 | 來源 | 備註 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Kindle Touch | 172 | 120 | 10.1 | US$149 | Kindle 韌體 | [規格](https://comparisontabl.es/e-readers/kindle-touch/) | 本專案可直接使用 |
+| Kindle Keyboard | 190.5 | 121.9 | 8.5 | US$139 | Kindle 韌體 | [規格](https://comparisontabl.es/e-readers/kindle-keyboard/) | 沒有觸控，機身下方是實體鍵盤 |
+| Meebook M7 | 171 | 132 | 7.4 | US$199 | Android 11 | [規格](https://comparisontabl.es/e-readers/meebook-m7/) | 螢幕下緣可能被滾筒擋到，凹槽深度可改淺 |
+| HyRead Gaze Mini+ | 161 | 120 | 8.5 | NT$7,290 | Android 11 | [規格](https://ebook.hyread.com.tw/activity/201902gaze/specs_compare.jsp?searchName=miniPlus) | 台灣廠牌 |
+| Meebook P78 Pro | 197.2 | 138 | 8 | US$259 | Android 11 | [規格](https://comparisontabl.es/e-readers/meebook-p78-pro/) |  |
+| Meebook M8 | 193 | 140 | 7 | US$260 | Android 14 | [規格](https://comparisontabl.es/e-readers/meebook-m8/) |  |
+| PocketBook InkPad 4 | 189.5 | 134 | 7.95 | US$290 | Linux | [規格](https://comparisontabl.es/e-readers/pocketbook-inkpad-4/) | 需另寫程式，留意下方按鍵 |
+| PocketBook InkPad Color 2 | 189.5 | 134 | 7.95 | US$320 | Linux | [規格](https://comparisontabl.es/e-readers/pocketbook-inkpad-color-2/) | 彩色，需另寫程式，留意下方按鍵 |
+| BOOX Nova 3 | 197.3 | 137 | 7.7 | US$340 | Android 10 | [規格](https://comparisontabl.es/e-readers/boox-nova-3/) |  |
+| Meebook M8C | 193 | 140 | 7 | US$350 | Android 14 | [規格](https://comparisontabl.es/e-readers/meebook-m8c/) | 彩色 |
 
-資料來源：Kindle Touch 為 [comparisontabl.es](https://comparisontabl.es/e-readers/kindle-touch/)，其他為 [Bookfere](https://en.bookfere.com/post/all-kindle-device-spec.html)，均非 Amazon 官方頁面。列印前請以卡尺量實機。
+上市價只用來比較，不是目前的二手價。除 HyRead 外，資料來自第三方規格網站。螢幕下緣位置除 Kindle Touch 外，是由螢幕尺寸估算，只用來檢查滾筒會不會擋到螢幕。列印前請以卡尺量實機，並確認充電孔、喇叭孔與按鍵的位置。
+
+7 吋且按鍵在側邊的機型（如 BOOX Go 7、Leaf 2、PocketBook Era）也有喇叭，但估算下邊框只有約 7 mm，直立時螢幕會被凹槽擋住，所以沒有列入。
 
 ## 其他尺寸
 

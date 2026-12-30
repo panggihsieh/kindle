@@ -1,13 +1,12 @@
 [
-  {"name": "Kindle Touch", "height": 172, "width": 120, "thickness": 10.1, "home_button": 14},
-  {"name": "Kindle 4 / 5", "height": 165, "width": 114, "thickness": 9, "home_button": 14},
-  {"name": "Kindle 7", "height": 170, "width": 119, "thickness": 10, "home_button": 0},
-  {"name": "Kindle 8", "height": 160, "width": 115, "thickness": 9.1, "home_button": 0},
-  {"name": "Kindle 10", "height": 160, "width": 113, "thickness": 8.7, "home_button": 0},
-  {"name": "Kindle 11", "height": 157.8, "width": 108.6, "thickness": 8, "home_button": 0},
-  {"name": "Kindle Paperwhite 1 / 2 / 3", "height": 170, "width": 117, "thickness": 9, "home_button": 0},
-  {"name": "Kindle Paperwhite 4", "height": 167, "width": 116, "thickness": 8.2, "home_button": 0},
-  {"name": "Kindle Paperwhite 5", "height": 174, "width": 125, "thickness": 8.1, "home_button": 0},
-  {"name": "Kindle Paperwhite 6", "height": 176.7, "width": 127.6, "thickness": 7.8, "home_button": 0},
-  {"name": "Kindle Voyage", "height": 163, "width": 114, "thickness": 8, "home_button": 0}
+  {"name": "Kindle Touch", "height": 172, "width": 120, "thickness": 10.1, "home_button": 14, "screen_bottom": 26.5},
+  {"name": "Kindle Keyboard", "height": 190.5, "width": 121.9, "thickness": 8.5, "home_button": 0, "screen_bottom": 53},
+  {"name": "Meebook M7", "height": 171, "width": 132, "thickness": 7.4, "home_button": 0, "screen_bottom": 19},
+  {"name": "HyRead Gaze Mini+", "height": 161, "width": 120, "thickness": 8.5, "home_button": 0, "screen_bottom": 24},
+  {"name": "Meebook P78 Pro", "height": 197.2, "width": 138, "thickness": 8, "home_button": 0, "screen_bottom": 29},
+  {"name": "Meebook M8", "height": 193, "width": 140, "thickness": 7, "home_button": 0, "screen_bottom": 24},
+  {"name": "PocketBook InkPad 4", "height": 189.5, "width": 134, "thickness": 7.95, "home_button": 0, "screen_bottom": 23},
+  {"name": "PocketBook InkPad Color 2", "height": 189.5, "width": 134, "thickness": 7.95, "home_button": 0, "screen_bottom": 23},
+  {"name": "BOOX Nova 3", "height": 197.3, "width": 137, "thickness": 7.7, "home_button": 0, "screen_bottom": 29},
+  {"name": "Meebook M8C", "height": 193, "width": 140, "thickness": 7, "home_button": 0, "screen_bottom": 24}
 ]

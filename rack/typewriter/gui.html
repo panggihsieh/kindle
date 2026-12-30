@@ -34,9 +34,9 @@ button:disabled,a.off{opacity:.45;pointer-events:none}
 </head><body>
 <aside>
 <h1>打字機支架 CAD</h1>
-<form id="form"><label for="model">電子書機型</label>
-<select id="model"></select><input type="hidden" id="kindle-home_button">
-<table><thead><tr><th>單位 mm</th><th scope="col">Kindle</th><th scope="col">電池</th></tr></thead><tbody>
+<form id="form"><label for="model">電子紙閱讀器（內建喇叭）</label>
+<select id="model"></select><input type="hidden" id="kindle-home_button"><input type="hidden" id="kindle-screen_bottom">
+<table><thead><tr><th>單位 mm</th><th scope="col">閱讀器</th><th scope="col">電池</th></tr></thead><tbody>
 <tr><th scope="row">長度</th><td><input type="number" id="kindle-height" required></td><td><input type="number" id="bank-height" required></td></tr>
 <tr><th scope="row">寬度</th><td><input type="number" id="kindle-width" required></td><td><input type="number" id="bank-width" required></td></tr>
 <tr><th scope="row">厚度</th><td><input type="number" id="kindle-thickness" required></td><td><input type="number" id="bank-depth" required></td></tr>
@@ -56,22 +56,23 @@ button:disabled,a.off{opacity:.45;pointer-events:none}
 <script>
 const $=id=>document.getElementById(id), links=['both','body','roller','fit-test'];
 let fields=[], built=null, devices=[];
-const SPEC=['height','width','thickness','home_button'], box=k=>$('kindle-'+k);
-function showName(){const i=devices.findIndex(d=>SPEC.every(k=>+box(k).value===d[k]));$('model').value=i<0?'':i}
+const SPEC=['height','width','thickness','home_button','screen_bottom'], box=k=>$('kindle-'+k);
+const fits=d=>d&&SPEC.every(k=>+box(k).value===d[k]);
+function showName(){if(fits(devices[$('model').value]))return;const i=devices.findIndex(fits);$('model').value=i<0?'':i}
 $('model').onchange=e=>{const d=devices[e.target.value];if(d){SPEC.forEach(k=>box(k).value=d[k]);rebuild()}};
 const values=()=>Object.fromEntries(fields.map(f=>[f.name,parseFloat($(f.name.replace('.','-')).value)]));
 function stale(){const same=built&&JSON.stringify(values())===built;
   links.forEach(l=>{$(l).classList.toggle('off',!same);$(l).setAttribute('aria-disabled',!same);$(l).tabIndex=same?0:-1});
   if(built&&!same)$('msg').textContent='數值已改，請按「重建模型」。'}
 async function rebuild(){
-  const v=values(), sent=JSON.stringify(v), t=Date.now();$('go').disabled=true;$('warn').textContent='';
+  const v=values(), sent=JSON.stringify(v), t=Date.now();$('go').disabled=true;$('warn').textContent='';stale();
   const tick=setInterval(()=>$('msg').textContent='建模中… '+Math.round((Date.now()-t)/1000)+' 秒',300);
   try{
     const r=await fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:sent}), d=await r.json();
     if(!r.ok)throw Error(d.error);
-    built=sent;try{localStorage.dock6=sent}catch(e){}
+    built=sent;try{localStorage.dock7=sent}catch(e){}
     links.forEach(l=>$(l).href='/files/'+d.id+'/'+l);
-    $('msg').textContent='完成。機身 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm。凹槽實際寬度：Kindle '+d.layout.slot.toFixed(1)+' mm，電池 '+d.layout.pocket.toFixed(1)+' mm。';
+    $('msg').textContent='完成。機身 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm。凹槽實際寬度：閱讀器 '+d.layout.slot.toFixed(1)+' mm，電池 '+d.layout.pocket.toFixed(1)+' mm。';
     d.warnings.forEach(w=>{const li=document.createElement('li');li.textContent=w;$('warn').append(li)});
     clearInterval(tick);stale();
     if(window.showModel)window.showModel(d);else window.pending=d;
@@ -80,15 +81,13 @@ async function rebuild(){
 $('form').onsubmit=e=>{e.preventDefault();rebuild()};
 Promise.all(['fields','devices'].map(n=>fetch('/api/'+n).then(r=>r.json()))).then(([list,known])=>{
   devices=known;
-  let old={};try{old=JSON.parse(localStorage.dock6||'{}')}catch(e){}
+  let old={};try{old=JSON.parse(localStorage.dock7||'{}')}catch(e){}
   fields=list;
   list.forEach(f=>{const v=old[f.name]??f.value;
     const n=$(f.name.replace('.','-'));Object.assign(n,{min:f.min,max:f.max,step:f.max<1?.05:.1,value:v,title:f.min+' 到 '+f.max+' mm'});
     n.setAttribute('aria-label',f.label+'（mm）');n.oninput=()=>{showName();stale()}});
-  const w=list.find(f=>f.name==='kindle.width');
   $('model').append(new Option('自訂尺寸',''));
-  devices.forEach((d,i)=>{const o=new Option(`${d.name}（${d.height} × ${d.width} × ${d.thickness}）`,i);
-    if(d.width<w.min){o.disabled=true;o.text+=' 太窄'}$('model').append(o)});
+  devices.forEach((d,i)=>$('model').append(new Option(`${d.name}（${d.height} × ${d.width} × ${d.thickness}）`,i)));
   showName();
   rebuild()});
 </script>

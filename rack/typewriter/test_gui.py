@@ -2,7 +2,7 @@
 import io, json, math, struct, unittest, urllib.error, urllib.request, zipfile
 
 URL = 'http://127.0.0.1:8770'
-SIZE = {'kindle.home_button': 0, 'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
+SIZE = {'kindle.screen_bottom': 26.5, 'kindle.home_button': 0, 'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
 
 
 def post(values, **headers):
@@ -43,7 +43,9 @@ class Gui(unittest.TestCase):
     def test_device_list_matches_the_readme(self):
         with urllib.request.urlopen(URL+'/api/devices') as a:
             devices = json.load(a)
-        text = open('README.md', encoding='utf-8').read()
+        self.assertEqual(len(devices), 10)
+        with open('README.md', encoding='utf-8') as f:
+            text = f.read()
         for d in devices:
             self.assertIn(f'| {d["name"]} | {d["height"]:g} | {d["width"]:g} | {d["thickness"]:g} |', text)
 
