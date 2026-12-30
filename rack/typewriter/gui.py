@@ -18,10 +18,15 @@ BUILD = HERE/'build'
 PORT = 8770
 # name: (label, smallest, largest)
 FIELDS = {
-    'kindle.slot': ('Kindle 凹槽寬度', 7, 20),
+    'kindle.width': ('Kindle 寬度', 110, 170),
+    'kindle.height': ('Kindle 長度', 130, 260),
+    'kindle.thickness': ('Kindle 厚度', 7, 18),
     'kindle.slot_depth': ('Kindle 凹槽深度', 4, 12),
-    'bank.slot': ('電池凹槽寬度', 10, 40),
+    'bank.width': ('電池寬度', 45, 100),
+    'bank.height': ('電池長度', 70, 220),
+    'bank.depth': ('電池厚度', 10, 38),
     'bank.grip': ('電池凹槽深度', 15, 90),
+    'print.expansion': ('膨脹係數', 0, 0.5),
 }
 FILES = {'body': 'Kindle-typewriter-body.stl', 'roller': 'Kindle-typewriter-roller.stl',
          'fit-test': 'Kindle-typewriter-fit-test.stl'}
@@ -35,7 +40,7 @@ def defaults():
 
 def check(values):
     if not isinstance(values, dict) or set(values) != set(FIELDS):
-        raise ValueError('需要四個數值')
+        raise ValueError('數值不完整')
     out = {}
     for n, (label, low, high) in FIELDS.items():
         v = values[n]
@@ -51,13 +56,9 @@ def folder(values):
 
 def warnings(d):
     out = []
-    k, bank, hit = d['kindle'], d['bank'], d['clash']
-    for part, name, size in ((k, 'Kindle', k['thickness']), (bank, '電池', bank['depth'])):
-        room = part['slot']-size
-        if room < .4:
-            out.append(f'{name}厚 {size:g} mm，凹槽寬 {part["slot"]:g} mm，可能太緊。建議至少 {size+.6:.1f} mm，或先印試配件。')
-        elif room > 2.5:
-            out.append(f'{name}凹槽比機身寬 {room:.1f} mm，可能會晃動。')
+    hit = d['clash']
+    if d['bank']['grip'] > d['bank']['height']-20:
+        out.append('電池凹槽太深，電池會不好拿取。')
     if hit.get('home_button', [0, 0])[1] > 40:
         out.append('Kindle 凹槽太深，滾筒會擋到 Home 鍵。')
     if sum(hit['screen']) > .1:

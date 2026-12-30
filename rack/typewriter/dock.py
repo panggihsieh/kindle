@@ -21,13 +21,14 @@ for name, value in json.loads(os.environ.get('DOCK_SET', '{}')).items():   # use
 OUT = Path(os.environ.get('DOCK_OUT', '.'))
 K, BANK, CABLE = P['kindle'], P['bank'], P['cable']
 LOCK = P['roller']['gap']
+GROW = P['print']['expansion']               # allowance per side for printed pockets
 
 LEAN = radians(K['tilt'])
 T = tan(LEAN)
-GAP = K['slot'] or K['thickness'] + 2*K['face_gap']
-BANK_W = BANK['width'] + 2*BANK['side_gap']
-BANK_D = BANK['slot'] or BANK['depth'] + 2*BANK['face_gap']
-SLOT_W = K['width'] + 2*K['side_gap']
+GAP = K['thickness'] + 2*(K['face_gap']+GROW)
+BANK_W = BANK['width'] + 2*(BANK['side_gap']+GROW)
+BANK_D = BANK['depth'] + 2*(BANK['face_gap']+GROW)
+SLOT_W = K['width'] + 2*(K['side_gap']+GROW)
 FLOOR = 5
 SLOT_Z = FLOOR + CABLE['room']               # rear edge of the slot floor
 SLOT_Y = 18.0                                # front edge of the slot floor
@@ -137,8 +138,9 @@ def body():
     s -= block(0, (SLOT_Y+BANK_Y-10)/2, -1, 24, BANK_Y-10-SLOT_Y+2, 8, 5)
     # Rear charging dock: two corner cradles around the power bank.
     w, d = BANK_W, BANK_D
+    c = min(26, w/2-8.5)                     # keep the cable opening free
     for side in (-1, 1):
-        cheek = block(side*(w/2+4-13), BANK_Y, 4, 26, d+8, FLOOR-4+BANK['grip'], 4)
+        cheek = block(side*(w/2+4-c/2), BANK_Y, 4, c, d+8, FLOOR-4+BANK['grip'], 4)
         cheek -= block(side*(w/2-15), BANK_Y, 3, 30, d, BANK['grip']+3, 1)
         s += b.fillet(cheek.edges().group_by(b.Axis.Z)[-1], 1.5)
     for x in (14-WIDTH/2, WIDTH/2-14):                      # 12 x 2 mm adhesive feet
@@ -208,7 +210,7 @@ if __name__ == '__main__':
     lean = b.Pos(0, BACK_Y, SLOT_Z)*b.Rot(-K['tilt'], 0, 0)
     kw, kh, kt = K['width'], K['height'], K['thickness']
     device = b.Box(kw, kt, kh, align=LOW)
-    device = b.fillet(device.edges().group_by(b.Axis.Z)[0].filter_by(b.Axis.X), 4)  # rounded lower edge, estimated
+    device = b.fillet(device.edges().group_by(b.Axis.Z)[0].filter_by(b.Axis.X), min(4, kt/2-.2))  # rounded lower edge, estimated
     back, front = -kt/2, min(-kt/2, kt/2-GAP)
     things = dict(
         kindle_back=lean*b.Pos(0, back-.01, .01)*device,
@@ -224,7 +226,8 @@ if __name__ == '__main__':
     print('clash locked', clash(p, r), 'dropped in', clash(p, b.Pos(-SLIDE, 0, 0)*r),
           'halfway', clash(p, b.Pos(-SLIDE/2, 0, 0)*r))
     print('lift when locked', clash(p, b.Pos(0, 0, 1)*r), 'lift when dropped in', clash(p, b.Pos(-SLIDE, 0, 1)*r))
-    (OUT/'layout.json').write_text(json.dumps(dict(P, back_y=BACK_Y, slot_z=SLOT_Z, bank_y=BANK_Y, lip=LIP, clash=hits,
+    (OUT/'layout.json').write_text(json.dumps(dict(P, back_y=BACK_Y, slot_z=SLOT_Z, bank_y=BANK_Y, lip=LIP, slot=GAP, pocket=BANK_D,
+        slot_w=SLOT_W, pocket_w=BANK_W, clash=hits,
         size=[round(v, 1) for v in p.bounding_box().size])))
     print(f'slot {SLOT_W:.1f} x {GAP:.1f}, tilt {K["tilt"]}, bank pocket {BANK_W:.1f} x '
           f'{BANK_D:.1f}, bank y {BANK_Y:.2f}, kindle at y {BACK_Y:.3f} z {SLOT_Z}, deck {LIP:.2f}, slot depth at front {LIP-SLOT_Z-GAP*sin(LEAN):.2f}')

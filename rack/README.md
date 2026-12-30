@@ -2,7 +2,7 @@
 
 ## 打字機版（兩件式，可調尺寸）
 
-機身與滾筒兩件，後方附充電座，並有可調四個凹槽尺寸及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
+機身與滾筒兩件，後方附充電座，並有可調裝置厚度、凹槽深度與膨脹係數及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
 
 ![打字機支架](typewriter/front.png)
 

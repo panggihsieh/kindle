@@ -1,25 +1,26 @@
 # 打字機支架的尺寸設定，單位 mm。改完存檔後執行：cad run dock.py
 # 間隙 (gap) 是「每一側」留的空隙。太緊就加 0.1 到 0.2，太鬆就減。
 
+[print]
+expansion = 0.1      # 膨脹係數，家用印表機 PETG 實測值：列印後塑膠膨脹會讓凹槽變窄，Kindle 與電池凹槽每側多留這個量
+
 [kindle]
 width = 120.0        # 寬，含保護套時量保護套外側
-height = 172.0       # 高
-thickness = 10.1     # 最厚處
+height = 172.0       # 長，直立時的高度；只影響預覽與檢查，不改變支架
+thickness = 10.0     # 機身厚度，凹槽寬度 = 厚度 + 2 x (face_gap + expansion)
 side_gap = 0.5       # 左右每側間隙
-slot = 10.0          # 插槽前後寬度，直接指定；填 0 則用 thickness + 2 x face_gap
 slot_depth = 8.0     # 插槽深度，前緣從台面量到槽底
-face_gap = 0.4       # 前後每側間隙，slot 為 0 時才使用
+face_gap = 0.4       # 前後每側間隙
 tilt = 12.0          # 後傾角度，建議 8 到 16
 home_button = 14.0   # 實體 Home 鍵中心到機身下緣；沒有按鍵填 0
 screen_bottom = 26.5 # 螢幕顯示區下緣到機身下緣，用來檢查是否被滾筒擋住
 
 [bank]               # 行動電源 e-Power QI10000，直立放置
-width = 68.0
-depth = 20.0
-height = 148.0
+width = 68.0         # 寬
+depth = 20.0         # 機身厚度，凹槽寬度 = 厚度 + 2 x (face_gap + expansion)
+height = 148.0       # 長，直立時的高度；只影響預覽與檢查，不改變支架
 side_gap = 0.5       # 左右每側間隙
-slot = 20.0          # 凹槽前後寬度，直接指定；填 0 則用 depth + 2 x face_gap
-face_gap = 0.5       # 前後每側間隙，slot 為 0 時才使用
+face_gap = 0.5       # 前後每側間隙
 grip = 42.0          # 凹槽深度，也就是護欄從底板算起的高度
 
 [cable]

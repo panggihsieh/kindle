@@ -5,14 +5,18 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{display:flex;font:16px/1.5 system-ui,"Microsoft JhengHei",sans-serif;color:#1c2b2c;background:#d9dcda}
-aside{width:clamp(236px,34%,320px);flex:none;overflow:auto;padding:16px;background:#fff;border-right:1px solid #bcc6c5}
+aside{width:clamp(250px,36%,330px);flex:none;overflow:auto;padding:16px;background:#fff;border-right:1px solid #bcc6c5}
 main{flex:1;position:relative;min-width:0;min-height:0}
 canvas{position:absolute;inset:0;display:block}
 h1{font-size:20px;margin:0 0 16px}
-label{display:block;margin:0 0 4px;font-weight:600}
-.row{display:flex;gap:10px;align-items:center;margin-bottom:14px}
-input[type=range]{flex:1;min-width:0;accent-color:#2f6b6f}
-input[type=number]{width:76px;font:inherit;padding:5px 6px;border:1px solid #8ba09f;border-radius:5px;text-align:right}
+table{width:100%;border-collapse:collapse;margin-bottom:14px}
+th{white-space:nowrap;text-align:left;font-weight:600;padding:5px 4px 5px 0;line-height:1.3}
+thead th{font-weight:400;color:#4b5f60}
+small{font-weight:400;color:#4b5f60}
+td{padding:5px 0 5px 6px}
+.all th,.all td{border-top:1px solid #bcc6c5;padding-top:10px}
+input[type=number]{width:100%;min-width:0;font:inherit;padding:6px 5px;border:1px solid #8ba09f;border-radius:5px;text-align:right}
+input:invalid{border-color:#b3261e;background:#fdeceb}
 button,a.dl{display:block;width:100%;margin:0 0 8px;padding:10px;font:inherit;text-align:center;text-decoration:none;border:1px solid #2f6b6f;border-radius:6px;background:#fff;color:#1d4d50;cursor:pointer}
 button.main,a.main{background:#2f6b6f;color:#fff}
 button:disabled,a.off{opacity:.45;pointer-events:none}
@@ -28,7 +32,13 @@ button:disabled,a.off{opacity:.45;pointer-events:none}
 </head><body>
 <aside>
 <h1>打字機支架 CAD</h1>
-<form id="form"><div id="fields"></div>
+<form id="form"><table><thead><tr><th>單位 mm</th><th scope="col">Kindle</th><th scope="col">電池</th></tr></thead><tbody>
+<tr><th scope="row">寬度</th><td><input type="number" id="kindle-width" required></td><td><input type="number" id="bank-width" required></td></tr>
+<tr><th scope="row">長度</th><td><input type="number" id="kindle-height" required></td><td><input type="number" id="bank-height" required></td></tr>
+<tr><th scope="row">厚度</th><td><input type="number" id="kindle-thickness" required></td><td><input type="number" id="bank-depth" required></td></tr>
+<tr><th scope="row">凹槽深度</th><td><input type="number" id="kindle-slot_depth" required></td><td><input type="number" id="bank-grip" required></td></tr>
+<tr class="all"><th scope="row">膨脹係數<br><small>每側多留</small></th><td colspan="2"><input type="number" id="print-expansion" required></td></tr>
+</tbody></table>
 <button class="main" id="go">重建模型</button></form>
 <div id="msg" role="status"></div><ul id="warn"></ul>
 <a class="dl main off" id="both">下載兩件 STL（ZIP）</a>
@@ -41,7 +51,7 @@ button:disabled,a.off{opacity:.45;pointer-events:none}
 <script>
 const $=id=>document.getElementById(id), links=['both','body','roller','fit-test'];
 let fields=[], built=null;
-const values=()=>Object.fromEntries(fields.map(f=>[f.name,parseFloat($(f.name).value)]));
+const values=()=>Object.fromEntries(fields.map(f=>[f.name,parseFloat($(f.name.replace('.','-')).value)]));
 function stale(){const same=built&&JSON.stringify(values())===built;
   links.forEach(l=>{$(l).classList.toggle('off',!same);$(l).setAttribute('aria-disabled',!same);$(l).tabIndex=same?0:-1});
   if(built&&!same)$('msg').textContent='數值已改，請按「重建模型」。'}
@@ -51,9 +61,9 @@ async function rebuild(){
   try{
     const r=await fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:sent}), d=await r.json();
     if(!r.ok)throw Error(d.error);
-    built=sent;try{localStorage.dock=sent}catch(e){}
+    built=sent;try{localStorage.dock3=sent}catch(e){}
     links.forEach(l=>$(l).href='/files/'+d.id+'/'+l);
-    $('msg').textContent='完成。機身 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm';
+    $('msg').textContent='完成。機身 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm。凹槽實際寬度：Kindle '+d.layout.slot.toFixed(1)+' mm，電池 '+d.layout.pocket.toFixed(1)+' mm。';
     d.warnings.forEach(w=>{const li=document.createElement('li');li.textContent=w;$('warn').append(li)});
     clearInterval(tick);stale();
     if(window.showModel)window.showModel(d);else window.pending=d;
@@ -61,13 +71,11 @@ async function rebuild(){
   clearInterval(tick);$('go').disabled=false}
 $('form').onsubmit=e=>{e.preventDefault();rebuild()};
 fetch('/api/fields').then(r=>r.json()).then(list=>{
-  let old={};try{old=JSON.parse(localStorage.dock||'{}')}catch(e){}
+  let old={};try{old=JSON.parse(localStorage.dock3||'{}')}catch(e){}
   fields=list;
-  list.forEach(f=>{const v=old[f.name]??f.value, a=document.createElement('div');
-    a.innerHTML=`<label for="${f.name}">${f.label}（mm）</label><div class="row"><input type="range" aria-label="${f.label}" min="${f.min}" max="${f.max}" step="0.1"><input type="number" id="${f.name}" min="${f.min}" max="${f.max}" step="0.1" required></div>`;
-    const [s,n]=a.querySelectorAll('input');s.value=n.value=v;
-    s.oninput=()=>{n.value=s.value;stale()};n.oninput=()=>{s.value=n.value;stale()};
-    $('fields').append(a)});
+  list.forEach(f=>{const v=old[f.name]??f.value;
+    const n=$(f.name.replace('.','-'));Object.assign(n,{min:f.min,max:f.max,step:f.max<1?.05:.1,value:v,title:f.min+' 到 '+f.max+' mm'});
+    n.setAttribute('aria-label',f.label+'（mm）');n.oninput=stale});
   rebuild()});
 </script>
 <script type="module">
@@ -94,10 +102,10 @@ window.showModel=async d=>{
   g.add(new T.Mesh(a,mat(0x3f8084)));const r=new T.Mesh(b,mat(0x2a2f35));r.position.z=L.lip;g.add(r);
   devices=new T.Group();devices.visible=document.getElementById('devices').checked;
   const K=L.kindle,B=L.bank,k=new T.Group();
-  const kb=new T.Mesh(new RoundedBoxGeometry(K.width,K.thickness,K.height,4,4),mat(0x74797d));kb.position.set(0,-K.thickness/2,K.height/2);
-  const s=new T.Mesh(new T.BoxGeometry(91,.4,121.3),mat(0xe6e6e0));s.position.set(0,-K.thickness-.1,K.screen_bottom+61);
+  const kb=new T.Mesh(new RoundedBoxGeometry(K.width,K.thickness,K.height,4,Math.min(4,K.thickness/2-.1)),mat(0x74797d));kb.position.set(0,-K.thickness/2,K.height/2);
+  const s=new T.Mesh(new T.BoxGeometry(K.width-29,.4,K.height-50.7),mat(0xe6e6e0));s.position.set(0,-K.thickness-.1,K.screen_bottom+(K.height-50.7)/2);
   k.add(kb,s);k.position.set(0,L.back_y,L.slot_z);k.rotation.x=-K.tilt*Math.PI/180;
-  const p=new T.Mesh(new RoundedBoxGeometry(B.width,B.depth,B.height,4,5),mat(0x33383e));p.position.set(0,L.bank_y,5+B.height/2);
+  const p=new T.Mesh(new RoundedBoxGeometry(B.width,B.depth,B.height,4,Math.min(5,B.depth/2-.1)),mat(0x33383e));p.position.set(0,L.bank_y,5+B.height/2);
   devices.add(k,p);g.add(devices);
   if(group)scene.remove(group);group=g;scene.add(g);
   if(first){first=false;look('250,-430,190')}else draw()};

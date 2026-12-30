@@ -2,7 +2,7 @@
 import io, json, math, struct, unittest, urllib.error, urllib.request, zipfile
 
 URL = 'http://127.0.0.1:8770'
-SIZE = {'kindle.slot': 11.2, 'kindle.slot_depth': 6.5, 'bank.slot': 22.4, 'bank.grip': 50}
+SIZE = {'kindle.width': 124, 'kindle.height': 180, 'bank.width': 60, 'bank.height': 130, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
 
 
 def post(values, **headers):
@@ -15,7 +15,7 @@ def post(values, **headers):
 
 
 class Gui(unittest.TestCase):
-    def test_four_sizes_reach_the_stl(self):
+    def test_sizes_reach_the_stl(self):
         code, d = post(SIZE)
         self.assertEqual(code, 200, d)
         with urllib.request.urlopen(f'{URL}/files/{d["id"]}/both') as a:
@@ -27,21 +27,21 @@ class Gui(unittest.TestCase):
         L = d['layout']
         t = math.radians(L['kindle']['tilt'])
         # Slot: corners of its floor, on the side walls.
-        side = L['kindle']['width']/2+L['kindle']['side_gap']
+        side = 62+.5+.2
         local = [((y-L['back_y'])*math.cos(t)-(z-L['slot_z'])*math.sin(t), (y-L['back_y'])*math.sin(t)+(z-L['slot_z'])*math.cos(t), z)
                  for x, y, z in v if abs(x-side) < .01]
         floor = [(a, z) for a, h, z in local if abs(h) < .02]
-        self.assertAlmostEqual(-min(floor)[0], SIZE['kindle.slot'], 1)
+        self.assertAlmostEqual(-min(floor)[0], 11.2+2*(.4+.2), 1)
         self.assertAlmostEqual(L['lip']-min(floor)[1], SIZE['kindle.slot_depth'], 1)
         self.assertTrue(any(abs(z-L['lip']) < .01 for _, _, z in local))
         # Pocket: the inner wall ends 1 mm (corner radius) before the front and back faces.
-        wall = L['bank']['width']/2+L['bank']['side_gap']
+        wall = 30+.5+.2
         near = min(abs(y-L['bank_y']) for x, y, z in v if abs(x-wall) < .01 and abs(z-5) < .01)
-        self.assertAlmostEqual(2*(near+1), SIZE['bank.slot'], 1)
+        self.assertAlmostEqual(2*(near+1), 22.4+2*(.5+.2), 1)
         self.assertAlmostEqual(max(z for x, y, z in v if y > L['bank_y'])-5, SIZE['bank.grip'], 1)
 
     def test_bad_input_and_other_sites_are_refused(self):
-        for bad in ({}, [], dict(SIZE, **{'kindle.slot': 99}), dict(SIZE, **{'bank.slot': '20'}), dict(SIZE, x=1)):
+        for bad in ({}, [], dict(SIZE, **{'kindle.thickness': 99}), dict(SIZE, **{'bank.depth': '20'}), dict(SIZE, x=1)):
             self.assertEqual(post(bad)[0], 400, bad)
         self.assertEqual(post(SIZE, Origin='http://example.com')[0], 403)
         self.assertEqual(post(SIZE, Host='example.com')[0], 403)
