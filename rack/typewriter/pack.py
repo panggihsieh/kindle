@@ -18,7 +18,7 @@ args = [str(HERE/'gui.py'), '--name', NAME, '--onedir', '--console', '--noconfir
 for name in DATA:
     args += ['--add-data', f'{HERE/name};{name if (HERE/name).is_dir() else "."}']
 args += ['--add-data', f"{HERE.parents[1]/'dist'/'meishan'};app"]       # run build_kindle_app.py first
-for package in ('build123d', 'OCP', 'ocpsvg', 'ocp_gordon', 'lib3mf', 'bd_materials'):
+for package in ('build123d', 'nanocct', 'ocpsvg', 'ocp_gordon', 'lib3mf', 'bd_materials'):
     args += ['--collect-all', package]
 PyInstaller.__main__.run(args)
 
