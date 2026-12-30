@@ -1,0 +1,54 @@
+"""Checks a running gui.py: builds a size, then measures it back from the downloaded STL."""
+import io, json, math, struct, unittest, urllib.error, urllib.request, zipfile
+
+URL = 'http://127.0.0.1:8770'
+SIZE = {'kindle.slot': 11.2, 'kindle.slot_depth': 6.5, 'bank.slot': 22.4, 'bank.grip': 50}
+
+
+def post(values, **headers):
+    r = urllib.request.Request(URL+'/api/build', json.dumps(values).encode(), headers)
+    try:
+        with urllib.request.urlopen(r, timeout=200) as a:
+            return a.status, json.load(a)
+    except urllib.error.HTTPError as e:
+        return e.code, json.load(e)
+
+
+class Gui(unittest.TestCase):
+    def test_four_sizes_reach_the_stl(self):
+        code, d = post(SIZE)
+        self.assertEqual(code, 200, d)
+        with urllib.request.urlopen(f'{URL}/files/{d["id"]}/both') as a:
+            z = zipfile.ZipFile(io.BytesIO(a.read()))
+        self.assertEqual(z.namelist(), ['Kindle-typewriter-body.stl', 'Kindle-typewriter-roller.stl'])
+        raw = z.read('Kindle-typewriter-body.stl')
+        self.assertEqual(len(raw), 84+50*struct.unpack('<I', raw[80:84])[0])
+        v = {f[i:i+3] for f in struct.iter_unpack('<12fH', raw[84:]) for i in (3, 6, 9)}
+        L = d['layout']
+        t = math.radians(L['kindle']['tilt'])
+        # Slot: corners of its floor, on the side walls.
+        side = L['kindle']['width']/2+L['kindle']['side_gap']
+        local = [((y-L['back_y'])*math.cos(t)-(z-L['slot_z'])*math.sin(t), (y-L['back_y'])*math.sin(t)+(z-L['slot_z'])*math.cos(t), z)
+                 for x, y, z in v if abs(x-side) < .01]
+        floor = [(a, z) for a, h, z in local if abs(h) < .02]
+        self.assertAlmostEqual(-min(floor)[0], SIZE['kindle.slot'], 1)
+        self.assertAlmostEqual(L['lip']-min(floor)[1], SIZE['kindle.slot_depth'], 1)
+        self.assertTrue(any(abs(z-L['lip']) < .01 for _, _, z in local))
+        # Pocket: the inner wall ends 1 mm (corner radius) before the front and back faces.
+        wall = L['bank']['width']/2+L['bank']['side_gap']
+        near = min(abs(y-L['bank_y']) for x, y, z in v if abs(x-wall) < .01 and abs(z-5) < .01)
+        self.assertAlmostEqual(2*(near+1), SIZE['bank.slot'], 1)
+        self.assertAlmostEqual(max(z for x, y, z in v if y > L['bank_y'])-5, SIZE['bank.grip'], 1)
+
+    def test_bad_input_and_other_sites_are_refused(self):
+        for bad in ({}, [], dict(SIZE, **{'kindle.slot': 99}), dict(SIZE, **{'bank.slot': '20'}), dict(SIZE, x=1)):
+            self.assertEqual(post(bad)[0], 400, bad)
+        self.assertEqual(post(SIZE, Origin='http://example.com')[0], 403)
+        self.assertEqual(post(SIZE, Host='example.com')[0], 403)
+        for path in ('/files/../params.toml', '/files/x/body', '/dock.py'):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(URL+path)
+
+
+if __name__ == '__main__':
+    unittest.main()

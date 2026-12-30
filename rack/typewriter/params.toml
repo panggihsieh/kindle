@@ -1,0 +1,30 @@
+# 打字機支架的尺寸設定，單位 mm。改完存檔後執行：cad run dock.py
+# 間隙 (gap) 是「每一側」留的空隙。太緊就加 0.1 到 0.2，太鬆就減。
+
+[kindle]
+width = 120.0        # 寬，含保護套時量保護套外側
+height = 172.0       # 高
+thickness = 10.1     # 最厚處
+side_gap = 0.5       # 左右每側間隙
+slot = 10.0          # 插槽前後寬度，直接指定；填 0 則用 thickness + 2 x face_gap
+slot_depth = 8.0     # 插槽深度，前緣從台面量到槽底
+face_gap = 0.4       # 前後每側間隙，slot 為 0 時才使用
+tilt = 12.0          # 後傾角度，建議 8 到 16
+home_button = 14.0   # 實體 Home 鍵中心到機身下緣；沒有按鍵填 0
+screen_bottom = 26.5 # 螢幕顯示區下緣到機身下緣，用來檢查是否被滾筒擋住
+
+[bank]               # 行動電源 e-Power QI10000，直立放置
+width = 68.0
+depth = 20.0
+height = 148.0
+side_gap = 0.5       # 左右每側間隙
+slot = 20.0          # 凹槽前後寬度，直接指定；填 0 則用 depth + 2 x face_gap
+face_gap = 0.5       # 前後每側間隙，slot 為 0 時才使用
+grip = 42.0          # 凹槽深度，也就是護欄從底板算起的高度
+
+[cable]
+room = 20.0          # Kindle 下方留給插頭與彎線的高度
+width = 40.0         # 走線通道寬度
+
+[roller]
+gap = 0.2            # 燕尾滑軌間隙；推不動加 0.05，太鬆減 0.05

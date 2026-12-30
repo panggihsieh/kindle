@@ -1,5 +1,11 @@
 # Kindle Touch 與 e-Power QI10000 支架
 
+## 打字機版（兩件式，可調尺寸）
+
+機身與滾筒兩件，後方附充電座，並有可調四個凹槽尺寸及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
+
+![打字機支架](typewriter/front.png)
+
 ## 加長底座版 Stable 117
 
 [列印用 STL](builtin/stable117/Kindle-QI10000-usb25-stable117.stl) · [完整組裝 GLB](builtin/stable117/Kindle-kit.glb) · [CAD 原始碼](builtin/stable117/dock.py)
