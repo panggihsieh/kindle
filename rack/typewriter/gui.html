@@ -34,8 +34,9 @@ button:disabled,a.off{opacity:.45;pointer-events:none}
 <aside>
 <h1>打字機支架 CAD</h1>
 <form id="form"><table><thead><tr><th>單位 mm</th><th scope="col">Kindle</th><th scope="col">電池</th></tr></thead><tbody>
-<tr><th scope="row">厚度</th><td><input type="number" id="kindle-thickness" required></td><td><input type="number" id="bank-depth" required></td></tr>
+<tr><th scope="row">長度</th><td><input type="number" id="kindle-height" required></td><td><input type="number" id="bank-height" required></td></tr>
 <tr><th scope="row">寬度</th><td><input type="number" id="kindle-width" required></td><td><input type="number" id="bank-width" required></td></tr>
+<tr><th scope="row">厚度</th><td><input type="number" id="kindle-thickness" required></td><td><input type="number" id="bank-depth" required></td></tr>
 <tr><th scope="row">凹槽深度</th><td><input type="number" id="kindle-slot_depth" required></td><td><input type="number" id="bank-grip" required></td></tr>
 <tr class="all"><th scope="row">膨脹係數<br><small>每側多留</small></th><td colspan="2"><input type="number" id="print-expansion" required></td></tr>
 </tbody></table>
@@ -62,7 +63,7 @@ async function rebuild(){
   try{
     const r=await fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:sent}), d=await r.json();
     if(!r.ok)throw Error(d.error);
-    built=sent;try{localStorage.dock4=sent}catch(e){}
+    built=sent;try{localStorage.dock5=sent}catch(e){}
     links.forEach(l=>$(l).href='/files/'+d.id+'/'+l);
     $('msg').textContent='完成。機身 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm。凹槽實際寬度：Kindle '+d.layout.slot.toFixed(1)+' mm，電池 '+d.layout.pocket.toFixed(1)+' mm。';
     d.warnings.forEach(w=>{const li=document.createElement('li');li.textContent=w;$('warn').append(li)});
@@ -72,7 +73,7 @@ async function rebuild(){
   clearInterval(tick);$('go').disabled=false}
 $('form').onsubmit=e=>{e.preventDefault();rebuild()};
 fetch('/api/fields').then(r=>r.json()).then(list=>{
-  let old={};try{old=JSON.parse(localStorage.dock4||'{}')}catch(e){}
+  let old={};try{old=JSON.parse(localStorage.dock5||'{}')}catch(e){}
   fields=list;
   list.forEach(f=>{const v=old[f.name]??f.value;
     const n=$(f.name.replace('.','-'));Object.assign(n,{min:f.min,max:f.max,step:f.max<1?.05:.1,value:v,title:f.min+' 到 '+f.max+' mm'});

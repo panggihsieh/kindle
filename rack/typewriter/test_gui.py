@@ -2,7 +2,7 @@
 import io, json, math, struct, unittest, urllib.error, urllib.request, zipfile
 
 URL = 'http://127.0.0.1:8770'
-SIZE = {'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
+SIZE = {'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
 
 
 def post(values, **headers):

@@ -18,9 +18,11 @@ BUILD = HERE/'build'
 PORT = 8770
 # name: (label, smallest, largest)
 FIELDS = {
+    'kindle.height': ('Kindle 長度', 130, 260),
     'kindle.width': ('Kindle 寬度', 110, 170),
     'kindle.thickness': ('Kindle 厚度', 7, 18),
     'kindle.slot_depth': ('Kindle 凹槽深度', 4, 12),
+    'bank.height': ('電池長度', 70, 220),
     'bank.width': ('電池寬度', 45, 100),
     'bank.depth': ('電池厚度', 10, 38),
     'bank.grip': ('電池凹槽深度', 15, 90),
@@ -55,6 +57,8 @@ def folder(values):
 def warnings(d):
     out = []
     hit = d['clash']
+    if d['bank']['grip'] > d['bank']['height']-20:
+        out.append('電池凹槽太深，電池會不好拿取。')
     if hit.get('home_button', [0, 0])[1] > 40:
         out.append('Kindle 凹槽太深，滾筒會擋到 Home 鍵。')
     if sum(hit['screen']) > .1:
