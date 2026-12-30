@@ -23,16 +23,35 @@
 
 | 單位 mm | Kindle | 可調範圍 | 電池 | 可調範圍 |
 | --- | --- | --- | --- | --- |
-| 寬度 | 120 | 110 到 170 | 68 | 45 到 100 |
-| 長度 | 172 | 130 到 260 | 148 | 70 到 220 |
 | 厚度 | 10 | 7 到 18 | 20 | 10 到 38 |
+| 寬度 | 120 | 110 到 170 | 68 | 45 到 100 |
 | 凹槽深度 | 8 | 4 到 12 | 42 | 15 到 90 |
 
-膨脹係數預設 0.1 mm（每側，PETG 實測值），範圍 0 到 0.5。長度只影響預覽與檢查，不改變支架。
+膨脹係數預設 0.1 mm（每側，PETG 實測值），範圍 0 到 0.5。機身長度不影響支架，只供預覽，需要時改 `params.toml` 的 `height`。
 
 凹槽前後寬度 = 機身厚度 + 2 ×（間隙 + 膨脹係數）。預設 Kindle 為 10 + 2 ×（0.4 + 0.1）= 11 mm，電池為 20 + 2 ×（0.5 + 0.1）= 21.2 mm。左右寬度也用同樣方式計算。膨脹係數不影響滾筒滑軌，滑軌另用 `[roller] gap` 調整。
 
 需要 text-to-cad 的 `cad` 命令；3D 預覽需要網路。介面執行時可用 `python test_gui.py` 測試。
+
+## 各機型厚度與寬度
+
+行事曆與收音機程式目前只支援 Kindle Touch。其他機型只能參考尺寸來調整支架，尚未試印，充電孔位置也要自行核對。沒有實體 Home 鍵的機型，請把 `params.toml` 的 `home_button` 設為 0。
+
+| 機型 | 厚度 (mm) | 寬度 (mm) | 支架可調到 |
+| --- | --- | --- | --- |
+| **Kindle Touch（本專案）** | 10.1 | 120 | 可 |
+| Kindle 4 / 5 | 9 | 114 | 可 |
+| Kindle 7 | 10 | 119 | 可 |
+| Kindle 8 | 9.1 | 115 | 可 |
+| Kindle 10 | 8.7 | 113 | 可 |
+| Kindle 11 | 8 | 108.6 | 不可，太窄 |
+| Paperwhite 1 / 2 / 3 | 9 | 117 | 可 |
+| Paperwhite 4 | 8.2 | 116 | 可 |
+| Paperwhite 5 | 8.1 | 125 | 可 |
+| Paperwhite 6 | 7.8 | 127.6 | 可 |
+| Voyage | 8 | 114 | 可 |
+
+資料來源：Kindle Touch 為 [comparisontabl.es](https://comparisontabl.es/e-readers/kindle-touch/)，其他為 [Bookfere](https://en.bookfere.com/post/all-kindle-device-spec.html)，均非 Amazon 官方頁面。列印前請以卡尺量實機。
 
 ## 其他尺寸
 
