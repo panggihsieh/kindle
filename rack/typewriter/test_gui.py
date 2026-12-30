@@ -2,7 +2,7 @@
 import io, json, math, struct, unittest, urllib.error, urllib.request, zipfile
 
 URL = 'http://127.0.0.1:8770'
-SIZE = {'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
+SIZE = {'kindle.home_button': 0, 'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
 
 
 def post(values, **headers):
@@ -39,6 +39,13 @@ class Gui(unittest.TestCase):
         near = min(abs(y-L['bank_y']) for x, y, z in v if abs(x-wall) < .01 and abs(z-5) < .01)
         self.assertAlmostEqual(2*(near+1), 22.4+2*(.5+.2), 1)
         self.assertAlmostEqual(max(z for x, y, z in v if y > L['bank_y'])-5, SIZE['bank.grip'], 1)
+
+    def test_device_list_matches_the_readme(self):
+        with urllib.request.urlopen(URL+'/api/devices') as a:
+            devices = json.load(a)
+        text = open('README.md', encoding='utf-8').read()
+        for d in devices:
+            self.assertIn(f'| {d["name"]} | {d["height"]:g} | {d["width"]:g} | {d["thickness"]:g} |', text)
 
     def test_bad_input_and_other_sites_are_refused(self):
         for bad in ({}, [], dict(SIZE, **{'kindle.thickness': 99}), dict(SIZE, **{'bank.depth': '20'}), dict(SIZE, x=1)):

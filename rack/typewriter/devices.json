@@ -1,0 +1,13 @@
+[
+  {"name": "Kindle Touch", "height": 172, "width": 120, "thickness": 10.1, "home_button": 14},
+  {"name": "Kindle 4 / 5", "height": 165, "width": 114, "thickness": 9, "home_button": 14},
+  {"name": "Kindle 7", "height": 170, "width": 119, "thickness": 10, "home_button": 0},
+  {"name": "Kindle 8", "height": 160, "width": 115, "thickness": 9.1, "home_button": 0},
+  {"name": "Kindle 10", "height": 160, "width": 113, "thickness": 8.7, "home_button": 0},
+  {"name": "Kindle 11", "height": 157.8, "width": 108.6, "thickness": 8, "home_button": 0},
+  {"name": "Kindle Paperwhite 1 / 2 / 3", "height": 170, "width": 117, "thickness": 9, "home_button": 0},
+  {"name": "Kindle Paperwhite 4", "height": 167, "width": 116, "thickness": 8.2, "home_button": 0},
+  {"name": "Kindle Paperwhite 5", "height": 174, "width": 125, "thickness": 8.1, "home_button": 0},
+  {"name": "Kindle Paperwhite 6", "height": 176.7, "width": 127.6, "thickness": 7.8, "home_button": 0},
+  {"name": "Kindle Voyage", "height": 163, "width": 114, "thickness": 8, "home_button": 0}
+]

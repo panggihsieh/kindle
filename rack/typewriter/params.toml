@@ -7,7 +7,7 @@ expansion = 0.1      # 膨脹係數，家用印表機 PETG 實測值：列印後
 [kindle]
 width = 120.0        # 寬，含保護套時量保護套外側
 height = 172.0       # 長，直立時的高度；只影響預覽與檢查，不改變支架
-thickness = 10.0     # 機身厚度，凹槽寬度 = 厚度 + 2 x (face_gap + expansion)
+thickness = 10.1     # 機身厚度，凹槽寬度 = 厚度 + 2 x (face_gap + expansion)
 side_gap = 0.5       # 左右每側間隙
 slot_depth = 8.0     # 插槽深度，前緣從台面量到槽底
 face_gap = 0.4       # 前後每側間隙

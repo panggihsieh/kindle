@@ -22,6 +22,7 @@ FIELDS = {
     'kindle.width': ('Kindle 寬度', 110, 170),
     'kindle.thickness': ('Kindle 厚度', 7, 18),
     'kindle.slot_depth': ('Kindle 凹槽深度', 4, 12),
+    'kindle.home_button': ('Home 鍵高度', 0, 20),
     'bank.height': ('電池長度', 70, 220),
     'bank.width': ('電池寬度', 45, 100),
     'bank.depth': ('電池厚度', 10, 38),
@@ -119,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
             now = defaults()
             return self.reply(200, [dict(name=n, label=f[0], min=f[1], max=f[2], value=now[n])
                                     for n, f in FIELDS.items()])
+        if path == '/api/devices':
+            return self.reply(200, (HERE/'devices.json').read_bytes())
         parts = path.strip('/').split('/')
         ready = BUILD.exists() and {p.name for p in BUILD.iterdir() if (p/'done').exists()}
         if len(parts) == 3 and parts[0] == 'files' and ready and parts[1] in ready:
