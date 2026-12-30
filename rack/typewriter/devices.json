@@ -1,12 +1,12 @@
 [
-  {"name": "Kindle Touch", "height": 172, "width": 120, "thickness": 10.1, "home_button": 14, "screen_bottom": 26.5},
-  {"name": "Kindle Keyboard", "height": 190.5, "width": 121.9, "thickness": 8.5, "home_button": 0, "screen_bottom": 53},
-  {"name": "Meebook M7", "height": 171, "width": 132, "thickness": 7.4, "home_button": 0, "screen_bottom": 19},
-  {"name": "HyRead Gaze Mini+", "height": 161, "width": 120, "thickness": 8.5, "home_button": 0, "screen_bottom": 24},
-  {"name": "Meebook P78 Pro", "height": 197.2, "width": 138, "thickness": 8, "home_button": 0, "screen_bottom": 29},
-  {"name": "Meebook M8", "height": 193, "width": 140, "thickness": 7, "home_button": 0, "screen_bottom": 24},
-  {"name": "PocketBook InkPad 4", "height": 189.5, "width": 134, "thickness": 7.95, "home_button": 0, "screen_bottom": 23},
-  {"name": "PocketBook InkPad Color 2", "height": 189.5, "width": 134, "thickness": 7.95, "home_button": 0, "screen_bottom": 23},
-  {"name": "BOOX Nova 3", "height": 197.3, "width": 137, "thickness": 7.7, "home_button": 0, "screen_bottom": 29},
-  {"name": "Meebook M8C", "height": 193, "width": 140, "thickness": 7, "home_button": 0, "screen_bottom": 24}
+  {"name": "Kindle Touch", "height": 172, "width": 120, "thickness": 10.1, "home_button": 14, "screen_bottom": 26.5, "used": "US$20–40"},
+  {"name": "Kindle Keyboard", "height": 190.5, "width": 121.9, "thickness": 8.5, "home_button": 0, "screen_bottom": 53, "used": "US$22–55"},
+  {"name": "Meebook M7", "height": 171, "width": 132, "thickness": 7.4, "home_button": 0, "screen_bottom": 19, "used": "US$143–175"},
+  {"name": "HyRead Gaze Mini+", "height": 161, "width": 120, "thickness": 8.5, "home_button": 0, "screen_bottom": 24, "used": "NT$4,000–5,900"},
+  {"name": "Meebook P78 Pro", "height": 197.2, "width": 138, "thickness": 8, "home_button": 0, "screen_bottom": 29, "used": "US$140–255"},
+  {"name": "PocketBook InkPad Color 2", "height": 189.5, "width": 134, "thickness": 7.95, "home_button": 0, "screen_bottom": 23, "used": "US$200 起"},
+  {"name": "BOOX Nova 3", "height": 197.3, "width": 137, "thickness": 7.7, "home_button": 0, "screen_bottom": 29, "used": "US$200–300"},
+  {"name": "PocketBook InkPad 4", "height": 189.5, "width": 134, "thickness": 7.95, "home_button": 0, "screen_bottom": 23, "used": "US$249 起"},
+  {"name": "Meebook M8", "height": 193, "width": 140, "thickness": 7, "home_button": 0, "screen_bottom": 24, "used": "查無資料"},
+  {"name": "Meebook M8C", "height": 193, "width": 140, "thickness": 7, "home_button": 0, "screen_bottom": 24, "used": "查無資料"}
 ]

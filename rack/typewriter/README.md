@@ -36,22 +36,22 @@
 
 ## 建議機型
 
-下拉選單（`devices.json`）只列 10 台電子紙閱讀器，條件是內建喇叭、有 Wi-Fi、支架放得下，並從查到的機型中挑上市價較低的。Kindle Touch 排第一，因為行事曆與收音機程式目前只支援它。其他機型都要另外移植程式，支架也尚未試印。
+下拉選單（`devices.json`）只列 10 台電子紙閱讀器，條件是內建喇叭、有 Wi-Fi、支架放得下，並從查到的機型中挑上市價較低的，再大致依二手價由低到高排列。Kindle Touch 排第一，因為行事曆與收音機程式目前只支援它。其他機型都要另外移植程式，支架也尚未試印。
 
-| 機型 | 長 (mm) | 寬 (mm) | 厚 (mm) | 上市價 | 系統 | 來源 | 備註 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Kindle Touch | 172 | 120 | 10.1 | US$149 | Kindle 韌體 | [規格](https://comparisontabl.es/e-readers/kindle-touch/) | 本專案可直接使用 |
-| Kindle Keyboard | 190.5 | 121.9 | 8.5 | US$139 | Kindle 韌體 | [規格](https://comparisontabl.es/e-readers/kindle-keyboard/) | 沒有觸控，機身下方是實體鍵盤 |
-| Meebook M7 | 171 | 132 | 7.4 | US$199 | Android 11 | [規格](https://comparisontabl.es/e-readers/meebook-m7/) | 螢幕下緣可能被滾筒擋到，凹槽深度可改淺 |
-| HyRead Gaze Mini+ | 161 | 120 | 8.5 | NT$7,290 | Android 11 | [規格](https://ebook.hyread.com.tw/activity/201902gaze/specs_compare.jsp?searchName=miniPlus) | 台灣廠牌 |
-| Meebook P78 Pro | 197.2 | 138 | 8 | US$259 | Android 11 | [規格](https://comparisontabl.es/e-readers/meebook-p78-pro/) |  |
-| Meebook M8 | 193 | 140 | 7 | US$260 | Android 14 | [規格](https://comparisontabl.es/e-readers/meebook-m8/) |  |
-| PocketBook InkPad 4 | 189.5 | 134 | 7.95 | US$290 | Linux | [規格](https://comparisontabl.es/e-readers/pocketbook-inkpad-4/) | 需另寫程式，留意下方按鍵 |
-| PocketBook InkPad Color 2 | 189.5 | 134 | 7.95 | US$320 | Linux | [規格](https://comparisontabl.es/e-readers/pocketbook-inkpad-color-2/) | 彩色，需另寫程式，留意下方按鍵 |
-| BOOX Nova 3 | 197.3 | 137 | 7.7 | US$340 | Android 10 | [規格](https://comparisontabl.es/e-readers/boox-nova-3/) |  |
-| Meebook M8C | 193 | 140 | 7 | US$350 | Android 14 | [規格](https://comparisontabl.es/e-readers/meebook-m8c/) | 彩色 |
+| 機型 | 長 (mm) | 寬 (mm) | 厚 (mm) | 二手參考價 | 上市價 | 系統 | 規格 | 備註 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Kindle Touch | 172 | 120 | 10.1 | [US$20–40](https://www.ebay.com/b/Kindle-Touch-D01200/171485/bn_7023372408) | US$149 | Kindle 韌體 | [規格](https://comparisontabl.es/e-readers/kindle-touch/) | 本專案可直接使用 |
+| Kindle Keyboard | 190.5 | 121.9 | 8.5 | [US$22–55](https://www.ebay.com/sch/i.html?_nkw=kindle+keyboard&_sop=12) | US$139 | Kindle 韌體 | [規格](https://comparisontabl.es/e-readers/kindle-keyboard/) | 沒有觸控，機身下方是實體鍵盤 |
+| Meebook M7 | 171 | 132 | 7.4 | [US$143–175](https://www.ebay.com/itm/336334633124) | US$199 | Android 11 | [規格](https://comparisontabl.es/e-readers/meebook-m7/) | 螢幕下緣可能被滾筒擋到，凹槽深度可改淺 |
+| HyRead Gaze Mini+ | 161 | 120 | 8.5 | [NT$4,000–5,900](https://biggo.com.tw/s/Hyread+Gaze+%E4%BA%8C%E6%89%8B) | NT$7,290 | Android 11 | [規格](https://ebook.hyread.com.tw/activity/201902gaze/specs_compare.jsp?searchName=miniPlus) | 台灣廠牌 |
+| Meebook P78 Pro | 197.2 | 138 | 8 | [US$140–255](https://www.ebay.com/itm/178487130738) | US$259 | Android 11 | [規格](https://comparisontabl.es/e-readers/meebook-p78-pro/) |  |
+| PocketBook InkPad Color 2 | 189.5 | 134 | 7.95 | [US$200 起](https://www.ebay.com/itm/157764853824) | US$320 | Linux | [規格](https://comparisontabl.es/e-readers/pocketbook-inkpad-color-2/) | 彩色，需另寫程式，留意下方按鍵 |
+| BOOX Nova 3 | 197.3 | 137 | 7.7 | [US$200–300](https://www.ebay.com/shop/boox-nova-3?_nkw=boox+nova+3) | US$340 | Android 10 | [規格](https://comparisontabl.es/e-readers/boox-nova-3/) |  |
+| PocketBook InkPad 4 | 189.5 | 134 | 7.95 | [US$249 起](https://www.ebay.com/sch/i.html?_nkw=pocketbook+inkpad+4&_sop=12) | US$290 | Linux | [規格](https://comparisontabl.es/e-readers/pocketbook-inkpad-4/) | 需另寫程式，留意下方按鍵 |
+| Meebook M8 | 193 | 140 | 7 | 查無資料 | US$260 | Android 14 | [規格](https://comparisontabl.es/e-readers/meebook-m8/) |  |
+| Meebook M8C | 193 | 140 | 7 | 查無資料 | US$350 | Android 14 | [規格](https://comparisontabl.es/e-readers/meebook-m8c/) | 彩色 |
 
-上市價只用來比較，不是目前的二手價。除 HyRead 外，資料來自第三方規格網站。螢幕下緣位置除 Kindle Touch 外，是由螢幕尺寸估算，只用來檢查滾筒會不會擋到螢幕。列印前請以卡尺量實機，並確認充電孔、喇叭孔與按鍵的位置。
+二手參考價是 2026 年 12 月查詢到的賣家刊登價，刊登日期可能更早，也不是成交價，未含運費與進口費用，樣本很少，購買前請重新查詢。除 HyRead 外，資料來自第三方規格網站。螢幕下緣位置除 Kindle Touch 外，是由螢幕尺寸估算，只用來檢查滾筒會不會擋到螢幕。列印前請以卡尺量實機，並確認充電孔、喇叭孔與按鍵的位置。
 
 7 吋且按鍵在側邊的機型（如 BOOX Go 7、Leaf 2、PocketBook Era）也有喇叭，但估算下邊框只有約 7 mm，直立時螢幕會被凹槽擋住，所以沒有列入。
 

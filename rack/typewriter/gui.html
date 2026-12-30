@@ -9,7 +9,8 @@ aside{width:clamp(250px,36%,330px);flex:none;overflow:auto;padding:16px;backgrou
 main{flex:1;position:relative;min-width:0;min-height:0}
 canvas{position:absolute;inset:0;display:block}
 h1{font-size:20px;margin:0 0 16px}
-#model{display:block;width:100%;margin:4px 0 12px;padding:8px 6px;font:inherit;color:inherit;background:#fff;border:1px solid #8ba09f;border-radius:5px}
+#used{min-height:20px;margin:0 0 10px;font-size:14px}
+#model{display:block;width:100%;margin:4px 0 6px;padding:8px 6px;font:inherit;color:inherit;background:#fff;border:1px solid #8ba09f;border-radius:5px}
 table{width:100%;border-collapse:collapse;margin-bottom:14px}
 th{white-space:nowrap;text-align:left;font-weight:600;padding:5px 4px 5px 0;line-height:1.3}
 thead th{font-weight:400;color:#4b5f60}
@@ -35,7 +36,7 @@ button:disabled,a.off{opacity:.45;pointer-events:none}
 <aside>
 <h1>打字機支架 CAD</h1>
 <form id="form"><label for="model">電子紙閱讀器（內建喇叭）</label>
-<select id="model"></select><input type="hidden" id="kindle-home_button"><input type="hidden" id="kindle-screen_bottom">
+<select id="model" aria-describedby="used"></select><div id="used"></div><input type="hidden" id="kindle-home_button"><input type="hidden" id="kindle-screen_bottom">
 <table><thead><tr><th>單位 mm</th><th scope="col">閱讀器</th><th scope="col">電池</th></tr></thead><tbody>
 <tr><th scope="row">長度</th><td><input type="number" id="kindle-height" required></td><td><input type="number" id="bank-height" required></td></tr>
 <tr><th scope="row">寬度</th><td><input type="number" id="kindle-width" required></td><td><input type="number" id="bank-width" required></td></tr>
@@ -58,8 +59,9 @@ const $=id=>document.getElementById(id), links=['both','body','roller','fit-test
 let fields=[], built=null, devices=[];
 const SPEC=['height','width','thickness','home_button','screen_bottom'], box=k=>$('kindle-'+k);
 const fits=d=>d&&SPEC.every(k=>+box(k).value===d[k]);
-function showName(){if(fits(devices[$('model').value]))return;const i=devices.findIndex(fits);$('model').value=i<0?'':i}
-$('model').onchange=e=>{const d=devices[e.target.value];if(d){SPEC.forEach(k=>box(k).value=d[k]);rebuild()}};
+function showName(){if(!fits(devices[$('model').value])){const i=devices.findIndex(fits);$('model').value=i<0?'':i}
+  const d=devices[$('model').value];$('used').textContent=d?'二手參考價：'+d.used+(/\d/.test(d.used)?'（刊登價，2026 年 12 月查詢）':''):''}
+$('model').onchange=e=>{const d=devices[e.target.value];if(d){SPEC.forEach(k=>box(k).value=d[k]);showName();rebuild()}else showName()};
 const values=()=>Object.fromEntries(fields.map(f=>[f.name,parseFloat($(f.name.replace('.','-')).value)]));
 function stale(){const same=built&&JSON.stringify(values())===built;
   links.forEach(l=>{$(l).classList.toggle('off',!same);$(l).setAttribute('aria-disabled',!same);$(l).tabIndex=same?0:-1});
