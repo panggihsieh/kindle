@@ -34,13 +34,15 @@
 
 凹槽前後寬度 = 機身厚度 + 2 ×（間隙 + 膨脹係數）。預設 Kindle 為 10.1 + 2 ×（0.4 + 0.1）= 11.1 mm，電池為 20 + 2 ×（0.5 + 0.1）= 21.2 mm。左右寬度也用同樣方式計算。膨脹係數不影響滾筒滑軌，滑軌另用 `[roller] gap` 調整。
 
-需要 text-to-cad 的 `cad` 命令，不需要網路。3D 預覽使用 three.js（MIT 授權，放在 `three/`）。介面執行時可用 `python test_gui.py` 測試。
+畫面左邊是 CAD，右邊是可以操作的行事曆介面，大小會跟著視窗縮放。按播放會真的連到電台，從電腦的喇叭播出；`player.js` 代替 Kindle 上的 `radio.sh`，支援換台、音量、靜音和播放時限，但不會響鬧鐘。分段串流（HLS）電台由 `gui.py` 轉接。右邊的介面來自 `dist/meishan`，沒有時先執行 `build_kindle_app.py`。電量固定顯示為充電中。
+
+需要 text-to-cad 的 `cad` 命令。CAD 部分不需要網路，收音機和天氣預報需要。3D 預覽使用 three.js（MIT 授權，放在 `three/`）。介面執行時可用 `python test_gui.py` 測試。
 
 ## Windows 程式
 
 不想安裝 Python 和 `cad`，可到 [Releases](https://github.com/panggihsieh/kindle/releases) 下載 `Kindle-Typewriter-CAD.zip`，解壓縮後執行 `Kindle-Typewriter-CAD.exe`，瀏覽器會開啟同一個介面。關閉黑色視窗就會結束。程式沒有數位簽章，Windows 可能會先跳出警告。建好的模型存在 `%LOCALAPPDATA%\Kindle-Typewriter-CAD`，刪除程式時可一併刪除。
 
-自行打包：在裝有 `build123d` 和 `pyinstaller` 的環境執行 `python pack.py`。
+自行打包：先執行 `build_kindle_app.py`，再到裝有 `build123d` 和 `pyinstaller` 的環境執行 `python pack.py`。
 
 ## 建議機型
 

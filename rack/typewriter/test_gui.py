@@ -1,6 +1,8 @@
 """Checks a running gui.py: builds a size, then measures it back from the downloaded STL."""
 import io, json, math, struct, unittest, urllib.error, urllib.request, zipfile
 
+import gui
+
 URL = 'http://127.0.0.1:8770'
 SIZE = {'kindle.screen_bottom': 26.5, 'kindle.home_button': 0, 'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
 
@@ -56,6 +58,21 @@ class Gui(unittest.TestCase):
         for path in ('screen.png', 'three/three.module.min.js', 'three/OrbitControls.js', 'three/STLLoader.js', 'three/RoundedBoxGeometry.js'):
             with urllib.request.urlopen(f'{URL}/{path}') as a:
                 self.assertGreater(len(a.read()), 1000, path)
+
+    def test_app_plays_only_listed_stations(self):
+        with urllib.request.urlopen(URL+'/app/') as a:
+            page = a.read().decode()
+        self.assertIn("sound.play()", page)
+        self.assertNotIn('STATIONS,', page)
+        for path in ('/radio/0', '/radio/999', '/radio/x', '/app/../gui.py', '/app/radio.sh'):
+            with self.assertRaises(urllib.error.HTTPError, msg=path):
+                urllib.request.urlopen(URL+path)
+
+    def test_audio_is_taken_out_of_a_segment(self):
+        packet = lambda start, body: b'G' + bytes([start << 6 | 1, 0, 0x10]) + body.ljust(184, b'A')
+        first = b'\0\0\1\xc0\0\0\x80\0\0'
+        other = b'G\x00\x11\x10' + b'B'*184
+        self.assertEqual(gui.audio_of(packet(1, first) + other + packet(0, b'')), b'A'*(175+184))
 
     def test_bad_input_and_other_sites_are_refused(self):
         for bad in ({}, [], dict(SIZE, **{'kindle.thickness': 99}), dict(SIZE, **{'bank.depth': '20'}), dict(SIZE, x=1)):

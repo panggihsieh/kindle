@@ -11,12 +11,13 @@ import PyInstaller.__main__
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1]/'dist'/'typewriter-cad'
 NAME = 'Kindle-Typewriter-CAD'
-DATA = ['dock.py', 'params.toml', 'gui.html', 'devices.json', 'screen.png', 'render.py', 'ATTRIBUTION.txt', 'three']
+DATA = ['dock.py', 'params.toml', 'gui.html', 'devices.json', 'screen.png', 'render.py', 'player.js', 'ATTRIBUTION.txt', 'three']
 
-args = [str(HERE/'gui.py'), '--name', NAME, '--onedir', '--console', '--noconfirm', '--clean',
+args = [str(HERE/'gui.py'), '--name', NAME, '--onedir', '--console', '--noconfirm',
         '--distpath', str(OUT), '--workpath', str(OUT/'work'), '--specpath', str(OUT/'work')]
 for name in DATA:
     args += ['--add-data', f'{HERE/name};{name if (HERE/name).is_dir() else "."}']
+args += ['--add-data', f"{HERE.parents[1]/'dist'/'meishan'};app"]       # run build_kindle_app.py first
 for package in ('build123d', 'OCP', 'ocpsvg', 'ocp_gordon', 'lib3mf', 'bd_materials'):
     args += ['--collect-all', package]
 PyInstaller.__main__.run(args)

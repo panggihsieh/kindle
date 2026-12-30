@@ -12,7 +12,10 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import tomllib
+import urllib.parse
+import urllib.request
 import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -38,6 +41,7 @@ FIELDS = {
 }
 FILES = {'body': 'Kindle-typewriter-body.stl', 'roller': 'Kindle-typewriter-roller.stl',
          'fit-test': 'Kindle-typewriter-fit-test.stl'}
+APP = HERE/'app' if PACKED else HERE.parents[1]/'dist'/'meishan'   # built by build_kindle_app.py
 SCRIPTS = ('three.module.min.js', 'OrbitControls.js', 'STLLoader.js', 'RoundedBoxGeometry.js')
 KEEP = 40                                    # built sizes kept on disk
 SLOTS = threading.Semaphore(3)               # models built at the same time
@@ -164,6 +168,69 @@ def prepare():
             print('預先建模沒有完成：', e, flush=True)
 
 
+def stations():
+    return [s for s in (APP/'stations.txt').read_text(encoding='utf-8').split() if s.startswith('http')]
+
+
+def app_page():
+    if not (APP/'index.html').exists():
+        return '<!doctype html><meta charset="utf-8"><p style="font:18px sans-serif;padding:24px">找不到行事曆介面，請先執行 build_kindle_app.py。</p>'.encode()
+    player = (HERE/'player.js').read_text(encoding='utf-8').replace('STATIONS', json.dumps(stations()).replace('<', '\\u003c'))
+    page = (APP/'index.html').read_text(encoding='utf-8').rstrip()
+    return (page.removesuffix('</html>') + '<script>' + player + '</script></html>').encode()
+
+
+def fetch(url):
+    if not url.startswith(('http://', 'https://')):
+        raise ValueError('unexpected address')
+    r = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(r, timeout=15) as a:
+        return a.read(8_000_000), a.geturl()
+
+
+def audio_of(data):
+    """The AAC or MP3 audio inside an MPEG-TS segment."""
+    if data[:1] != b'G':
+        return data
+    out, found = bytearray(), None
+    for i in range(0, len(data)-187, 188):
+        b = data[i:i+188]
+        pid, start, kind, at = (b[1] & 31) << 8 | b[2], b[1] & 64, b[3] >> 4 & 3, 4
+        if b[0] != 71 or kind in (0, 2) or found not in (None, pid):
+            continue
+        if kind == 3:
+            at += 1+b[4]
+        if start:
+            if b[at:at+3] != b'\0\0\1' or len(b) < at+9 or not 192 <= b[at+3] < 224:
+                continue
+            found = pid
+            at += 9+b[at+8]
+        if found is not None:
+            out += b[at:]
+    return bytes(out)
+
+
+def segments(url):
+    """Audio of a live segmented station, one piece after the other."""
+    seen, quiet = None, 0
+    while quiet < 10:
+        text, base = fetch(url)
+        lines = [s.strip() for s in text.decode('utf-8', 'replace').splitlines()]
+        entries = [s for s in lines if s and not s.startswith('#')]
+        if any(s.startswith('#EXT-X-STREAM-INF') for s in lines):
+            url = urllib.parse.urljoin(base, entries[0])
+            quiet += 1
+            continue
+        first = next((int(s.split(':')[1]) for s in lines if s.startswith('#EXT-X-MEDIA-SEQUENCE')), 0)
+        new = [(first+i, s) for i, s in enumerate(entries) if seen is None or first+i > seen]
+        if seen is None:
+            new = new[-3:]
+        quiet = 0 if new else quiet+1
+        for seen, name in new:
+            yield audio_of(fetch(urllib.parse.urljoin(base, name))[0])
+        time.sleep(2)
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code, body, kind='application/json; charset=utf-8', name=None):
         if not isinstance(body, bytes):
@@ -195,6 +262,14 @@ class Handler(BaseHTTPRequestHandler):
                                     for n, f in FIELDS.items()])
         if path.startswith('/three/') and path[7:] in SCRIPTS:
             return self.reply(200, (HERE/'three'/path[7:]).read_bytes(), 'text/javascript; charset=utf-8')
+        if path == '/app/':
+            return self.reply(200, app_page(), 'text/html; charset=utf-8')
+        if path in ('/app/radio.js', '/app/battery.js', '/app/wifi.js'):    # player.js answers instead
+            return self.reply(200, b'', 'text/javascript; charset=utf-8')
+        if path.startswith('/app/') and path[5:] in {f.name for f in APP.glob('*.mp3')}:
+            return self.reply(200, (APP/path[5:]).read_bytes(), 'audio/mpeg')
+        if path.startswith('/radio/') and path[7:].isdigit():
+            return self.radio(int(path[7:]))
         if path == '/screen.png':
             return self.reply(200, (HERE/'screen.png').read_bytes(), 'image/png')
         if path == '/api/devices':
@@ -219,6 +294,26 @@ class Handler(BaseHTTPRequestHandler):
                     z.write(HERE/'ATTRIBUTION.txt', 'ATTRIBUTION.txt')
                 return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{out.name}.zip')
         self.reply(404, {'error': 'not found'})
+
+    def radio(self, number):
+        """Only stations of the app can be reached, never an address from the page."""
+        listed = stations() if (APP/'stations.txt').exists() else []
+        if number >= len(listed) or '.m3u8' not in listed[number]:
+            return self.reply(404, {'error': 'not found'})
+        started = False
+        try:
+            for piece in segments(listed[number]):
+                if not started:
+                    started = True
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'audio/aac' if len(piece) > 1 and not piece[1] & 6 else 'audio/mpeg')
+                    self.send_header('Cache-Control', 'no-store')
+                    self.end_headers()
+                self.wfile.write(piece)
+        except (OSError, ValueError):
+            pass                             # the listener left, or the station failed
+        if not started:
+            self.reply(502, {'error': 'station not available'})
 
     def do_POST(self):
         if not self.local() or self.path != '/api/build':
