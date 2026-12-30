@@ -1,5 +1,7 @@
 # Kindle Touch 日曆電台
 
+針對二手電子紙閱讀器做的 Maker 專案：行事曆、網路收音機與氣象台。
+
 ## Windows 維護中心
 
 雙擊 [Start-Kindle.cmd](Start-Kindle.cmd)，或在專案目錄執行 `.\Start-Kindle.cmd`。需要 Python 3.10 以上版本，第一次執行會在專案的 `.venv` 安裝相依套件。瀏覽器會開啟 [localhost:8765](http://localhost:8765/)。保持啟動視窗開啟，完成後按 Ctrl+C 結束。若已啟動，重複雙擊會開啟現有服務。若連接埠被占用，可執行 `.\.venv\Scripts\python.exe station_server.py --port 8764 --open`。
@@ -203,3 +205,11 @@ v.0.4.6 以後，日曆在前景時每 30 秒檢查一次防休眠設定，必�
 ## 資料與素材
 
 天氣來自 [Open-Meteo](https://open-meteo.com/)。內附霞鶩文楷繁體及 [OFL 授權](OFL.txt)。`ClockTest.mp3` 和 `radio-test.wav` 為自製語音測試素材。請勿提交私人行程、裝置序號、認證資料、區網位址、執行紀錄或產生的天氣快取。
+
+## 授權
+
+[![創用 CC 姓名標示-非商業性-相同方式分享](cc-by-nc-sa.png)](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)
+
+本專案的程式、文件、圖片與 3D 模型採用[創用 CC 姓名標示-非商業性-相同方式分享 4.0 國際授權](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)（CC BY-NC-SA 4.0）。使用時請標示作者 panggihsieh 並附上本專案連結，不得用於商業目的，改作後須以相同授權分享。
+
+霞鶩文楷字型仍採用 [SIL OFL 1.1](OFL.txt)，不受此授權限制。電台節目、天氣資料與商標屬於各自的權利人。詳見 [LICENSE](LICENSE)。
