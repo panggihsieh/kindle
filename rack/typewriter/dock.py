@@ -12,8 +12,11 @@ import os
 import tomllib
 from pathlib import Path
 import build123d as b
-from cad import model
 from math import radians, sin, cos, tan, hypot
+try:
+    from cad import model
+except ImportError:                          # the packaged program has no cad command
+    def model(f): return f
 
 P = tomllib.loads((Path(__file__).parent/'params.toml').read_text(encoding='utf-8'))
 for name, value in json.loads(os.environ.get('DOCK_SET', '{}')).items():   # used by gui.py

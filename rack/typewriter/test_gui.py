@@ -49,12 +49,20 @@ class Gui(unittest.TestCase):
         for d in devices:
             self.assertIn(f'| {d["name"]} | {d["height"]:g} | {d["width"]:g} | {d["thickness"]:g} |', text)
 
+    def test_page_works_without_the_internet(self):
+        with urllib.request.urlopen(URL+'/') as a:
+            page = a.read().decode()
+        self.assertNotIn('cdn.', page)
+        for path in ('screen.png', 'three/three.module.min.js', 'three/OrbitControls.js', 'three/STLLoader.js', 'three/RoundedBoxGeometry.js'):
+            with urllib.request.urlopen(f'{URL}/{path}') as a:
+                self.assertGreater(len(a.read()), 1000, path)
+
     def test_bad_input_and_other_sites_are_refused(self):
         for bad in ({}, [], dict(SIZE, **{'kindle.thickness': 99}), dict(SIZE, **{'bank.depth': '20'}), dict(SIZE, x=1)):
             self.assertEqual(post(bad)[0], 400, bad)
         self.assertEqual(post(SIZE, Origin='http://example.com')[0], 403)
         self.assertEqual(post(SIZE, Host='example.com')[0], 403)
-        for path in ('/files/../params.toml', '/files/x/body', '/dock.py'):
+        for path in ('/files/../params.toml', '/files/x/body', '/dock.py', '/three/LICENSE', '/three/../gui.py'):
             with self.assertRaises(urllib.error.HTTPError):
                 urllib.request.urlopen(URL+path)
 

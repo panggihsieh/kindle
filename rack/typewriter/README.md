@@ -19,7 +19,9 @@
 
 ## CAD 介面
 
-雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，按「重建模型」後約 15 秒更新 3D 預覽，再下載機身與滾筒 STL。
+雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，3D 圖會立即跟著改變大小。即時畫面是把現有模型變形的近似圖，精確模型約 15 到 20 秒後自動替換，這時才能下載機身與滾筒 STL。啟動後會在背景預先建好清單上的 10 台，建好後切換機型幾乎不用等。
+
+閱讀器螢幕會貼上本專案的行事曆介面（`screen.png`，示意圖）。介面改版後，先執行 `build_kindle_app.py`，再執行 `python screen.py` 重新擷取。已安裝 Blender 時，可按「Blender 渲染圖」把目前尺寸輸出成 PNG。
 
 | 單位 mm | 閱讀器 | 可調範圍 | 電池 | 可調範圍 |
 | --- | --- | --- | --- | --- |
@@ -32,7 +34,13 @@
 
 凹槽前後寬度 = 機身厚度 + 2 ×（間隙 + 膨脹係數）。預設 Kindle 為 10.1 + 2 ×（0.4 + 0.1）= 11.1 mm，電池為 20 + 2 ×（0.5 + 0.1）= 21.2 mm。左右寬度也用同樣方式計算。膨脹係數不影響滾筒滑軌，滑軌另用 `[roller] gap` 調整。
 
-需要 text-to-cad 的 `cad` 命令；3D 預覽需要網路。介面執行時可用 `python test_gui.py` 測試。
+需要 text-to-cad 的 `cad` 命令，不需要網路。3D 預覽使用 three.js（MIT 授權，放在 `three/`）。介面執行時可用 `python test_gui.py` 測試。
+
+## Windows 程式
+
+不想安裝 Python 和 `cad`，可到 [Releases](https://github.com/panggihsieh/kindle/releases) 下載 `Kindle-Typewriter-CAD.zip`，解壓縮後執行 `Kindle-Typewriter-CAD.exe`，瀏覽器會開啟同一個介面。關閉黑色視窗就會結束。程式沒有數位簽章，Windows 可能會先跳出警告。建好的模型存在 `%LOCALAPPDATA%\Kindle-Typewriter-CAD`，刪除程式時可一併刪除。
+
+自行打包：在裝有 `build123d` 和 `pyinstaller` 的環境執行 `python pack.py`。
 
 ## 建議機型
 

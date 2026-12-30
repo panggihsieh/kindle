@@ -1,7 +1,13 @@
-"""Assembly pictures. Run after dock.py: blender -b -P render.py"""
+"""Assembly pictures. Run after dock.py: blender -b -P render.py
+
+gui.py sets DOCK_OUT to the folder of one built size, and gets only its front picture.
+"""
 import bpy, json, math, os
 from mathutils import Vector
-L = json.load(open('layout.json'))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ONE = os.environ.get('DOCK_OUT')
+DIR = ONE or HERE
+L = json.load(open(os.path.join(DIR, 'layout.json')))
 K, B = L['kindle'], L['bank']
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
@@ -18,7 +24,7 @@ gray, ink = mat('graphite', (.124, .135, .145)), mat('ink', (.01, .012, .015))
 paper, white, orange = mat('paper', (.72, .73, .68)), mat('ivory', (.79, .765, .71)), mat('amber', (.95, .23, .022))
 
 def stl(name, m, z=0):
-    bpy.ops.wm.stl_import(filepath=os.path.abspath(name)); o = bpy.context.object
+    bpy.ops.wm.stl_import(filepath=os.path.join(DIR, name)); o = bpy.context.object
     o.location.z = z; o.data.materials.append(m); return o
 stl('Kindle-typewriter-body.stl', teal); stl('Kindle-typewriter-roller.stl', black, L['lip'])
 
@@ -39,13 +45,15 @@ bpy.ops.object.empty_add(location=(0, L['back_y'], L['slot_z'])); k = bpy.contex
 k.rotation_euler.x = -math.radians(K['tilt'])
 w, h, t = K['width'], K['height'], K['thickness']
 box((0, -t/2, h/2), (w, t, h), gray, min(5, t/2-.1), k)
-label('kindle', (0, -t-.1, h-13), 7, paper, k)
 if K['home_button']:
     for i in (-1, 0, 1): box((0, -t-.2, K['home_button']+i), (10, .5, .4), paper, 0, k)
 bpy.ops.mesh.primitive_plane_add(size=1); o = bpy.context.object
-o.parent = k; o.location = (0, -t-.3, K['screen_bottom']+62); o.rotation_euler.x = math.pi/2; o.scale = (91, 121.3, 1)
+# Same screen size rule as gui.html: 3:4, from the list or from the room on the front.
+known = [d for d in json.load(open(os.path.join(HERE, 'devices.json'), encoding='utf-8')) if all(d[n] == K[n] for n in ('height', 'width', 'thickness'))]
+sw = known[0]['inches']*25.4*.6 if known else min(w-14, (h-K['screen_bottom']-12)*.75)
+o.parent = k; o.location = (0, -t-.3, K['screen_bottom']+sw*2/3); o.rotation_euler.x = math.pi/2; o.scale = (sw, sw*4/3, 1)
 m = mat('display', (.7, .7, .7)); tex = m.node_tree.nodes.new('ShaderNodeTexImage')
-tex.image = bpy.data.images.load(os.path.abspath('screen.png'))
+tex.image = bpy.data.images.load(os.path.join(HERE, 'screen.png'))
 m.node_tree.links.new(tex.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs[0]); o.data.materials.append(m)
 
 y, back = L['bank_y'], L['bank_y']+B['depth']/2
@@ -72,6 +80,9 @@ cam.data.type = 'ORTHO'; cam.data.clip_end = 3000
 s.render.resolution_x, s.render.resolution_y = 1100, 1000
 def shot(name, pos, at, size):
     cam.location = pos; aim(cam, at); cam.data.ortho_scale = size
-    s.render.filepath = os.path.abspath(name+'.png'); bpy.ops.render.render(write_still=True)
-shot('front', (260, -520, 300), (0, 28, 84), 275)
-shot('rear', (-300, 495, 315), (0, 28, 80), 275)
+    s.render.filepath = os.path.join(DIR, name+'.png'); bpy.ops.render.render(write_still=True)
+big = max(1, (h+70)/242, L['size'][0]/150)      # larger readers need a wider view
+mid = (h-4)/2
+shot('front', (260, -520, 300), (0, 28, mid), 280*big)
+if not ONE:
+    shot('rear', (-300, 495, 315), (0, 28, mid-4), 280*big)

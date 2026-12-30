@@ -1,7 +1,12 @@
-"""Local CAD page for the typewriter dock. Run: python gui.py  (needs the cad command)"""
+"""Local CAD page for the typewriter dock. Run: python gui.py  (needs the cad command)
+
+pack.py turns it into a Windows program that needs neither Python nor cad.
+"""
 import io
 import json
 import os
+import re
+import runpy
 import shutil
 import socket
 import subprocess
@@ -14,7 +19,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BUILD = HERE/'build'
+PACKED = getattr(sys, 'frozen', False)
+BUILD = Path(os.environ['LOCALAPPDATA'])/'Kindle-Typewriter-CAD' if PACKED else HERE/'build'
 PORT = 8770
 # name: (label, smallest, largest)
 FIELDS = {
@@ -32,7 +38,10 @@ FIELDS = {
 }
 FILES = {'body': 'Kindle-typewriter-body.stl', 'roller': 'Kindle-typewriter-roller.stl',
          'fit-test': 'Kindle-typewriter-fit-test.stl'}
-LOCK = threading.Lock()
+SCRIPTS = ('three.module.min.js', 'OrbitControls.js', 'STLLoader.js', 'RoundedBoxGeometry.js')
+KEEP = 40                                    # built sizes kept on disk
+SLOTS = threading.Semaphore(3)               # models built at the same time
+LOCKS = {}                                   # one lock per size
 
 
 def defaults():
@@ -70,26 +79,89 @@ def warnings(d):
     return out
 
 
+def ready(out):
+    """False when the design or its other settings changed after this copy was made."""
+    newest = max((HERE/f).stat().st_mtime for f in ('dock.py', 'params.toml'))
+    done = out/'done'
+    return done.exists() and done.stat().st_mtime >= newest
+
+
 def build(values):
     out = folder(values)
-    with LOCK:
-        # Rebuild when the design or its other settings changed after this copy was made.
-        newest = max((HERE/f).stat().st_mtime for f in ('dock.py', 'params.toml'))
-        done = out/'done'
-        if not done.exists() or done.stat().st_mtime < newest:
-            cad = shutil.which('cad') or shutil.which('cad', path=str(Path.home()/'.local/bin'))
-            if not cad:
-                raise RuntimeError('找不到 cad 指令')
-            out.mkdir(parents=True, exist_ok=True)
-            done.unlink(missing_ok=True)
-            env = dict(os.environ, DOCK_SET=json.dumps(values), DOCK_OUT=str(out), PYTHONIOENCODING='utf-8')
-            r = subprocess.run([cad, 'run', 'dock.py'], cwd=HERE, env=env, capture_output=True,
-                               text=True, encoding='utf-8', errors='replace', timeout=300)
-            if r.returncode:
-                raise RuntimeError('建模失敗：' + (r.stderr.strip().splitlines() or ['未知錯誤'])[-1])
-            done.touch()
-    d = json.loads((out/'layout.json').read_text(encoding='utf-8'))
+    with LOCKS.setdefault(out.name, threading.Lock()):
+        if not ready(out):
+            with SLOTS:
+                run(values, out)
+                prune()
+        d = json.loads((out/'layout.json').read_text(encoding='utf-8'))
     return dict(id=out.name, layout=d, warnings=warnings(d))
+
+
+def run(values, out):
+    if PACKED:
+        command = [sys.executable, '--dock']
+    else:
+        cad = shutil.which('cad') or shutil.which('cad', path=str(Path.home()/'.local/bin'))
+        if not cad:
+            raise RuntimeError('找不到 cad 指令')
+        command = [cad, 'run', 'dock.py']
+    out.mkdir(parents=True, exist_ok=True)
+    (out/'done').unlink(missing_ok=True)
+    env = dict(os.environ, DOCK_SET=json.dumps(values), DOCK_OUT=str(out), PYTHONIOENCODING='utf-8')
+    r = subprocess.run(command, cwd=HERE, env=env, capture_output=True,
+                       text=True, encoding='utf-8', errors='replace', timeout=300)
+    if r.returncode:
+        raise RuntimeError('建模失敗：' + (r.stderr.strip().splitlines() or ['未知錯誤'])[-1])
+    (out/'done').touch()
+
+
+def blender():
+    found = shutil.which('blender')
+    if found:
+        return found
+    folder = Path(os.environ.get('ProgramFiles', 'C:/Program Files'))/'Blender Foundation'
+    found = sorted(folder.glob('*/blender.exe'), key=lambda p: [int(n) for n in re.findall(r'\d+', p.parent.name)])
+    return str(found[-1]) if found else None
+
+
+def picture(out):
+    png = out/'front.png'
+    with LOCKS.setdefault(out.name, threading.Lock()):
+        newest = max(f.stat().st_mtime for f in (out/'done', HERE/'render.py', HERE/'screen.png', HERE/'devices.json'))
+        if not png.exists() or png.stat().st_mtime < newest:
+            app = blender()
+            if not app:
+                raise RuntimeError('找不到 Blender，請先安裝')
+            png.unlink(missing_ok=True)
+            with SLOTS:
+                subprocess.run([app, '-b', '-P', str(HERE/'render.py')], cwd=out, env=dict(os.environ, DOCK_OUT=str(out)),
+                               capture_output=True, timeout=300)
+            if not png.exists():
+                raise RuntimeError('Blender 沒有產生圖片')
+        return png.read_bytes()
+
+
+def listed():
+    """Default settings with the size of each listed reader."""
+    for d in json.loads((HERE/'devices.json').read_text(encoding='utf-8')):
+        yield check({n: d.get(n.split('.')[1], v) if n.startswith('kindle.') else v for n, v in defaults().items()})
+
+
+def prune():
+    """Drop the oldest finished sizes, but never the listed readers."""
+    keep = {folder(v).name for v in listed()}
+    old = sorted((p for p in BUILD.glob('*/done') if p.parent.name not in keep), key=lambda p: p.stat().st_mtime)
+    for p in old[:-KEEP]:
+        shutil.rmtree(p.parent, ignore_errors=True)
+
+
+def prepare():
+    """Build the listed readers ahead of time, so that choosing one is immediate."""
+    for values in listed():
+        try:
+            build(values)
+        except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+            print('預先建模沒有完成：', e, flush=True)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -121,6 +193,10 @@ class Handler(BaseHTTPRequestHandler):
             now = defaults()
             return self.reply(200, [dict(name=n, label=f[0], min=f[1], max=f[2], value=now[n])
                                     for n, f in FIELDS.items()])
+        if path.startswith('/three/') and path[7:] in SCRIPTS:
+            return self.reply(200, (HERE/'three'/path[7:]).read_bytes(), 'text/javascript; charset=utf-8')
+        if path == '/screen.png':
+            return self.reply(200, (HERE/'screen.png').read_bytes(), 'image/png')
         if path == '/api/devices':
             return self.reply(200, (HERE/'devices.json').read_bytes())
         parts = path.strip('/').split('/')
@@ -130,6 +206,11 @@ class Handler(BaseHTTPRequestHandler):
             if parts[2] in FILES:
                 name = FILES[parts[2]]
                 return self.reply(200, (out/name).read_bytes(), 'model/stl', name)
+            if parts[2] == 'picture':
+                try:
+                    return self.reply(200, picture(out), 'image/png')
+                except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+                    return self.reply(500, {'error': str(e)})
             if parts[2] == 'both':
                 data = io.BytesIO()
                 with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -157,6 +238,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding='utf-8', errors='replace')
+    if '--dock' in sys.argv:                 # the packaged program builds one size
+        runpy.run_path(str(HERE/'dock.py'), run_name='__main__')
+        sys.exit()
     url = f'http://127.0.0.1:{PORT}/'
     with socket.socket() as s:               # Windows lets two servers share a port
         s.settimeout(1)
@@ -167,6 +253,8 @@ if __name__ == '__main__':
             sys.exit()
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
     print('打字機支架 CAD：' + url, flush=True)
+    print('關閉這個視窗就會結束程式。', flush=True)
+    threading.Thread(target=prepare, daemon=True).start()
     if '--no-browser' not in sys.argv:
         webbrowser.open(url)
     server.serve_forever()
