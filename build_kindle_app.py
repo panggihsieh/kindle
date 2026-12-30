@@ -27,7 +27,7 @@ CLEAR_CSS = '''#now{display:inline-block;width:340px;height:56px;margin-left:8px
 #grid td,#forecast td,#vol,#state,small,#info,#level{font-weight:bold}#head td:last-child{font-size:15px;font-weight:bold}
 #head td{vertical-align:middle}
 #head td:first-child button,#wifi{font:bold 15px Arial,sans-serif;white-space:nowrap;vertical-align:middle}
-#level{font-size:22px;vertical-align:middle}#battery{display:inline-block;position:relative;vertical-align:middle;width:24px;height:24px;line-height:0}
+#level{font-size:22px;vertical-align:middle}#level small{font-size:17px}#battery{display:inline-block;position:relative;vertical-align:middle;width:24px;height:24px;line-height:0}
 #battery i{position:absolute;left:3px;top:8px;height:8px;background:black}
 #fill{border:0}.vb{min-width:88px;height:52px;padding:4px 12px;vertical-align:middle}#meter{width:210px;height:16px;margin:0 10px}#vol{display:inline-block;width:56px}
 #music #bell{font:bold 15px/17px Arial,sans-serif;min-width:62px;height:56px;padding:0 5px;margin-right:8px;vertical-align:middle;touch-action:manipulation}
@@ -119,7 +119,7 @@ var fav=plays.starred(names[idx]);id('fav').innerHTML=fav?'★':'☆';id('fav').
 id('fav').setAttribute('aria-label',fav?'取消收藏':'加入收藏');
 id('state').innerHTML=(idx>=verifiedCount?'待驗證 · ':'')+groups[group[idx]]+(regions[idx]?' · '+regions[idx]:'')+' / '+radioText();
 id('play').innerHTML=playing?'Ⅱ':'▶';
-showRadio();updateVolume();showTimers();
+showRadio();updateVolume();showTimers();showLevel();
 // Refit only when the station name takes more or fewer lines, not on every status change.
 s=id('station').offsetHeight;if(s&&Math.abs(s-stationHeight)>6){stationHeight=s;fit()}}
 // Keep a single pass through favorites for each user play request.
@@ -335,12 +335,17 @@ showRadio();window.scrollTo(0,0);noteLayout(z,need)}
 
 # battery.sh writes battery.js, which calls battery(level, charging, unix time).
 # A script tag is used because file:// pages may not be allowed to use XMLHttpRequest.
-BATTERY_JS = '''var battSeen=0;
-function battery(n,charging,t){
+BATTERY_JS = '''var battSeen=0,batt=null;
+// off and on: hours left without and with the radio, -1 while battery.sh still measures.
+function battery(n,charging,t,off,on){
 if(Math.abs(+new Date()/1000-t)>9000)return;
-battSeen=t;
+battSeen=t;batt=[n,charging,off,on];
 id('battery').innerHTML=icon('battery',24)+'<i style="width:'+Math.round(15*n/100)+'px"></i>';
-id('level').innerHTML=(charging?'充電 ':'')+n+'%'}
+showLevel()}
+function showLevel(){
+if(!battSeen||!batt)return;
+var left=batt[mode==='play'&&audio&&audio.stamp===sent&&audio.state==='playing'?3:2];
+id('level').innerHTML=(batt[1]?'充電 ':'')+batt[0]+'%'+(batt[1]||left===undefined?'':'<small> '+(left<0?'估算中':left<1?'不到1時':'約'+left+'時')+'</small>')}
 function readBattery(){
 var s=document.createElement('script'),old=id('battjs');if(old)old.parentNode.removeChild(old);
 if(battSeen&&Math.abs(+new Date()/1000-battSeen)>9000){battSeen=0;id('battery').innerHTML=icon('battery',24);id('level').innerHTML='讀取失敗'}
@@ -555,7 +560,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.8')
+    html = swap(html, 'v.0.2.0', 'v.0.5.9')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t){
  if(Math.abs(+new Date()/1000-t)>120)n=-1;
