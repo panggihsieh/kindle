@@ -2,6 +2,26 @@
 
 針對二手電子紙閱讀器做的 Maker 專案：行事曆、網路收音機與氣象台。
 
+## 適合 Maker 改造的二手電子書閱讀器
+
+**想沿用本專案的觸控介面和內建喇叭，優先找 Kindle Touch D01200。** 請賣家拍機背型號及「設定 → 裝置資訊」畫面，確認韌體為 `5.3.7.3 (271528 002)`。Windows 維護中心目前只支援這個組合，裝置還須已安裝本專案才能透過維護中心更新。購買前可先看[實機紀錄](#kindle-實機紀錄)與[實機限制](#實機得知的限制)。
+
+若只想做月曆、氣象或智慧家庭看板，可依手邊的二手機型選擇下列做法。除第一列外，其餘都是其他專案的案例，本專案尚未在這些機型上驗證。看板能顯示資訊，也不代表能用內建喇叭播放電台。
+
+| 二手搜尋關鍵字 | 適合的用途 | 選購與改造重點 |
+| --- | --- | --- |
+| **Kindle Touch D01200**（第四代、K5） | 觸控日曆、鬧鐘、收音機 | 本專案以 600 × 800 直向畫面設計。驗機時請拔掉耳機，用內建播放器試播本機 MP3。網路電台另需驗證原生播放環境。 |
+| **Kindle 4 NT**（非觸控版） | 用實體按鍵換城市的氣象台 | [yakwd](https://github.com/petervflocke/yakwd) 有此機型的測試紀錄。賣場若只寫「Kindle 4」，先看正面按鍵照片，避免與 Touch 混淆。 |
+| **Kindle Paperwhite 3**（PW3） | 以瀏覽器顯示氣象看板 | [kindle-weather-dashboard](https://github.com/matopeto/kindle-weather-dashboard) 列有 PW3 測試紀錄。先試目標網頁的中文顯示和重新整理。 |
+| **Kobo Mini** | 小型桌面看板 | [TRMNL Kobo](https://github.com/usetrmnl/trmnl-kobo) 列有此機型。適合精簡為時間、日期與單日天氣，先確認小字是否看得清楚。 |
+| **Kobo Clara HD**（[N249](https://help.kobo.com/hc/en-us/articles/360019127253-Kobo-Clara-HD)） | 月曆、氣象或智慧家庭看板 | [TRMNL Kobo](https://github.com/usetrmnl/trmnl-kobo) 有 Clara HD 的顯示設定。也可參考 [Kobo Clara 智慧家庭看板](https://github.com/peterpeerdeman/kobo-domotics-dashboard) 的橫向排版。 |
+
+### 二手驗機清單
+
+- **螢幕與操作**　請賣家切換全白、深色及文字頁並完整刷新，檢查固定線條或不更新的區塊。觸控機測四角，按鍵機逐一測翻頁鍵。
+- **連線與供電**　確認 Wi-Fi 可連線、USB 可傳檔，拔線後能持續運作。若要常駐顯示，先測休眠、喚醒及斷電重啟後能否回到看板。
+- **韌體與隱私**　請賣家遮住序號、帳號和 MAC 位址。核對實際版本與目標專案需求後，再決定是否購入。舊案例不保證目前的韌體、網頁或電台仍相容。
+
 ## Windows 維護中心
 
 雙擊 [Start-Kindle.cmd](Start-Kindle.cmd)，或在專案目錄執行 `.\Start-Kindle.cmd`。需要 Python 3.10 以上版本，第一次執行會在專案的 `.venv` 安裝相依套件。瀏覽器會開啟 [localhost:8765](http://localhost:8765/)。保持啟動視窗開啟，完成後按 Ctrl+C 結束。若已啟動，重複雙擊會開啟現有服務。若連接埠被占用，可執行 `.\.venv\Scripts\python.exe station_server.py --port 8764 --open`。
