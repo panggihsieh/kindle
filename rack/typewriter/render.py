@@ -26,7 +26,7 @@ paper, white, orange = mat('paper', (.72, .73, .68)), mat('ivory', (.79, .765, .
 def stl(name, m, z=0):
     bpy.ops.wm.stl_import(filepath=os.path.join(DIR, name)); o = bpy.context.object
     o.location.z = z; o.data.materials.append(m); return o
-stl('Kindle-typewriter-body.stl', teal); stl('Kindle-typewriter-roller.stl', black, L['lip'])
+body = stl('Kindle-typewriter-body.stl', teal); stl('Kindle-typewriter-roller.stl', black, L['lip'])
 
 def box(p, d, m, r=0, parent=None):
     bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object
@@ -56,6 +56,7 @@ m = mat('display', (.7, .7, .7)); tex = m.node_tree.nodes.new('ShaderNodeTexImag
 tex.image = bpy.data.images.load(os.path.join(HERE, 'screen.png'))
 m.node_tree.links.new(tex.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs[0]); o.data.materials.append(m)
 
+stand = set(bpy.data.objects)
 y, back = L['bank_y'], L['bank_y']+B['depth']/2
 box((0, y, L['bank_z']+B['height']/2), (B['width'], B['depth'], B['height']), black, 5)
 box((0, back, 131), (33, 1, 12), ink, .45); label('100%', (0, back+.6, 131), 6, paper, None, True)
@@ -77,6 +78,7 @@ sp = c.splines.new('BEZIER'); pts = [(x+21, y, z), (x+45, y+4, 4), (x+80, y+40, 
 sp.bezier_points.add(len(pts)-1)
 for q, v in zip(sp.bezier_points, pts): q.co = v; q.handle_left_type = q.handle_right_type = 'AUTO'
 o = bpy.data.objects.new('charger', c); s.collection.objects.link(o); c.materials.append(gray)
+extras = set(bpy.data.objects)-stand                                   # battery, plugs and cables
 
 def aim(o, at): o.rotation_euler = (Vector(at)-o.location).to_track_quat('-Z', 'Y').to_euler()
 for p, power, size in (((-230, -210, 370), 2250000, 285), ((200, 180, 300), 1850000, 210), ((190, -180, 120), 660000, 210)):
@@ -94,3 +96,6 @@ shot('front', (260, -520, 300), (0, 28, mid), 280*big)
 if not ONE:
     shot('rear', (-300, 495, 315), (0, 28, mid-4), 280*big)
     shot('port', (470, 150, 210), (20, y-5, 32), 150)
+    for o in extras | {body}: o.hide_render = True                      # v3: the charger lifted off the reader
+    stl('Kindle-typewriter-v3-reader.stl', teal); stl('Kindle-typewriter-v3-charger.stl', teal, 62)
+    shot('v3', (-300, 495, 315), (0, 40, mid-20), 250*big)

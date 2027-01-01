@@ -41,6 +41,7 @@ FIELDS = {
 }
 FILES = {'body': 'Kindle-typewriter-body.stl', 'roller': 'Kindle-typewriter-roller.stl',
          'fit-test': 'Kindle-typewriter-fit-test.stl'}
+V3 = [f'Kindle-typewriter-v3-{n}.stl' for n in ('reader', 'charger', 'joint-test')]    # body in two parts
 APP = HERE/'app' if PACKED else HERE.parents[1]/'dist'/'meishan'   # built by build_kindle_app.py
 SCRIPTS = ('three.module.min.js', 'OrbitControls.js', 'STLLoader.js', 'RoundedBoxGeometry.js')
 KEEP = 40                                    # built sizes kept on disk
@@ -288,13 +289,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, picture(out), 'image/png')
                 except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
                     return self.reply(500, {'error': str(e)})
-            if parts[2] == 'both':
+            if parts[2] in ('both', 'v3'):
                 data = io.BytesIO()
                 with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as z:
-                    for part in ('body', 'roller'):
-                        z.write(out/FILES[part], FILES[part])
+                    for name in (V3 if parts[2] == 'v3' else [FILES['body']])+[FILES['roller']]:
+                        z.write(out/name, name)
                     z.write(HERE/'ATTRIBUTION.txt', 'ATTRIBUTION.txt')
-                return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{out.name}.zip')
+                return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{"v3-" if parts[2] == "v3" else ""}{out.name}.zip')
         self.reply(404, {'error': 'not found'})
 
     def radio(self, number):

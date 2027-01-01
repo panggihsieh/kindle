@@ -67,6 +67,7 @@ button:disabled,.off{opacity:.45;pointer-events:none}
 <a class="dl off" id="body">機身 STL</a>
 <a class="dl off" id="roller">滾筒 STL</a>
 <a class="dl off" id="fit-test">試配件 STL</a></div>
+<a class="dl off" id="v3">v3 分離式 STL（ZIP：閱讀器座、充電座、滾筒、接合測試件）</a>
 <p class="credit">改作自 <a href="https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand" target="_blank" rel="noopener">Typewriter Kindle &amp; E-Reader Stand</a>，作者 Artem Novichkov。原作與本改作皆採用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>，不得用於商業目的。</p>
 </aside></div>
 <section id="app" aria-label="專案介面"><div id="fit"><iframe title="行事曆與網路收音機" allow="autoplay"></iframe></div></section>
@@ -82,7 +83,7 @@ addEventListener('resize',fitAll);fitAll();
 document.getElementById('calendar').onchange=e=>{                 // the calendar app loads only when it is wanted
   const f=document.querySelector('#fit iframe');document.body.classList.toggle('calendar',e.target.checked);
   if(e.target.checked)f.src='/app/';else f.removeAttribute('src');fitAll()};
-const $=id=>document.getElementById(id), links=['both','body','roller','fit-test'];
+const $=id=>document.getElementById(id), links=['both','body','roller','fit-test','v3'];
 let fields=[], built=null, devices=[];
 const SPEC=['height','width','thickness','home_button','screen_bottom'], box=k=>$('kindle-'+k);
 const fits=d=>d&&SPEC.every(k=>+box(k).value===d[k]);

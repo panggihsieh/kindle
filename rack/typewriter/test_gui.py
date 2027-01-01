@@ -47,6 +47,20 @@ class Gui(unittest.TestCase):
         self.assertTrue({-half, half} <= hole)
         self.assertLess(sum(L['clash']['type_c']), .01)
 
+    def test_two_part_body(self):
+        code, d = post(SIZE)
+        self.assertEqual(code, 200, d)
+        with urllib.request.urlopen(f'{URL}/files/{d["id"]}/v3') as a:
+            z = zipfile.ZipFile(io.BytesIO(a.read()))
+        self.assertEqual(z.namelist(), gui.V3+['Kindle-typewriter-roller.stl', 'ATTRIBUTION.txt'])
+        y = {}
+        for name in gui.V3[:2]:
+            raw = z.read(name)
+            self.assertEqual(len(raw), 84+50*struct.unpack('<I', raw[80:84])[0])
+            y[name] = [f[i] for f in struct.iter_unpack('<12fH', raw[84:]) for i in (4, 7, 10)]
+        # The rails of the charger reach 5 mm into the reader. Gap: 0.1 + 2 x 0.2 mm expansion.
+        self.assertAlmostEqual(max(y[gui.V3[0]])-min(y[gui.V3[1]]), 5, 1)
+
     def test_device_list_matches_the_readme(self):
         with urllib.request.urlopen(URL+'/api/devices') as a:
             devices = json.load(a)

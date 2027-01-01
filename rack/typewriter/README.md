@@ -1,4 +1,4 @@
-# 打字機支架（兩件式，後方附充電座）
+# 打字機支架（後方附充電座）
 
 改作自 Artem Novichkov 的 [Typewriter Kindle & E-Reader Stand](https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand)（[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)）。依原作造型，為 Kindle Touch 與 e-Power QI10000 重新建模，並加入 Home 鍵缺口、充電走線、後方充電座與可調尺寸介面。專案不包含原作檔案，原作 STL 請到作者頁面下載。本改作同樣採用 CC BY-NC-SA 4.0，使用時請保留原作者與本專案的標示，見 [ATTRIBUTION.txt](ATTRIBUTION.txt)。
 
@@ -13,20 +13,49 @@
 | 檔案 | 用途 |
 | --- | --- |
 | Kindle-typewriter-fit-test.stl | 試配件，先印這個（約 15 分鐘、4 cm³） |
-| Kindle-typewriter-body.stl | 機身與充電座，平放列印 |
-| Kindle-typewriter-roller.stl | 滾筒，平面朝下 |
+| Kindle-typewriter-body.stl | v1 機身與充電座，一體成形，平放列印 |
+| Kindle-typewriter-roller.stl | 滾筒，平面朝下，v1 與 v3 共用 |
+| Kindle-typewriter-v3-reader.stl | v3 閱讀器座，平放列印 |
+| Kindle-typewriter-v3-charger.stl | v3 充電座，平放列印 |
+| Kindle-typewriter-v3-joint-test.stl | v3 接合測試件，印 v3 前先印這個（約 16 分鐘、3 cm³） |
+
+v1 和 v3 選一種列印，再加上滾筒。
 
 層高 0.2 mm、兩圈外牆、填充 15%，不需支撐。滾筒對準滑軌左側 14 mm 處放下，再往右推到卡緊。
 
 滾筒滑軌是楔形，每 1 mm 長度每側加寬 0.08 mm。最後 2 mm 左右會越推越緊，前後不晃，並把滾筒往下壓在台面上。拆下時往左敲一下。列印誤差只會改變卡緊的位置，每側差 0.1 mm 約移動 1.3 mm。試配件的兩小塊推緊後，兩端應該切齊：還差 1 mm 就卡住，把 `[roller] gap` 加 0.08；超過 1 mm 才卡緊，就減 0.08。
 
+| 機身 | 用料 | 列印時間 |
+| --- | --- | --- |
+| v1 一體式 | 158 cm³（約 200 g） | 6 小時 46 分 |
+| v3 閱讀器座 | 129 cm³（約 164 g） | 5 小時 27 分 |
+| v3 充電座 | 32 cm³（約 41 g） | 1 小時 36 分 |
+
+用料與時間是 PrusaSlicer 以 MK4、0.4 mm 噴頭、PETG、0.20 mm SPEED 設定估算的，不含滾筒（約 10 cm³、33 分鐘）。
+
 電池座右側板（從鍵盤正面看）有 Type-C 充電孔，不必取出電池就能充電。孔寬 14 mm、前後置中，從電池底部往上 23 mm，再以斜角收窄。孔心離電池底部約 7 到 17 mm 時，一般 Type-C 插頭（12.4 × 6.5 mm 以內）直放或橫放都插得進去。充電線要先拔掉，電池才能往上抽出。孔的位置是估計值，查不到 QI10000 的孔位圖，列印前請量實機；尺寸在 `[port]`。凹槽深度設得太淺時，孔會直接開到頂。
 
-Releases 的 Windows 程式是較早的 [cad-v1.0.0](https://github.com/panggihsieh/kindle/tree/cad-v1.0.0/rack/typewriter)，還沒有 Type-C 充電孔與楔形滑軌，不要和這裡的零件混用。
+## v3 分離式
+
+![v3：充電座從閱讀器座往上抽出](v3.png)
+
+v3 把 v1 的機身分成閱讀器座與充電座，其他尺寸不變。充電座前方有兩條直立的鳩尾滑軌，從上方對準閱讀器座背面的兩道槽，往下套到桌面就接合，靠重量定位，不需工具或膠水。往上提充電座就會分開，電池可以留在座上；先拔掉 Kindle 的充電線。拿起閱讀器座時，充電座會掛在滑軌底部的斜面上一起被提起，整組搬動時仍請托住兩邊。
+
+滑軌每側間隙 = `[joint] gap` + 2 × 膨脹係數（公母兩件都會膨脹），預設 0.1 + 0.2 = 0.3 mm。接合測試件套不進去就把 `gap` 加 0.05，太鬆就減 0.05。
+
+底部共有八個腳墊凹槽，兩件各四個，適用直徑 12 mm、厚 2 mm 的自黏腳墊。八個要用同一種厚度，兩件才會等高。
+
+接合後與 v1 一樣穩。拆開後都比較容易倒，以 Kindle 213 g、電池 230 g 估算，在 15 cm 高處水平推：
+
+| 狀態 | 開始傾倒 |
+| --- | --- |
+| 接合，往後推 | 約 240 公克力 |
+| 只有閱讀器座與 Kindle，往後推 | 約 80 公克力 |
+| 只有充電座與電池，往前推 | 約 30 公克力 |
 
 ## CAD 介面
 
-雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，3D 圖會立即跟著改變大小。即時畫面是把現有模型變形的近似圖，精確模型約 15 到 20 秒後自動替換，這時才能下載機身與滾筒 STL。啟動後會在背景預先建好清單上的 10 台，建好後切換機型幾乎不用等。
+雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，3D 圖會立即跟著改變大小。即時畫面是把現有模型變形的近似圖，精確模型約 25 秒後自動替換，這時才能下載 STL。畫面顯示的是 v1，v3 的外形幾乎相同，按「v3 分離式 STL」可下載目前尺寸的 v3。啟動後會在背景預先建好清單上的 10 台，建好後切換機型幾乎不用等。
 
 畫面預設只顯示支架，勾選「顯示閱讀器與電池」可以放上裝置，閱讀器螢幕會貼上本專案的行事曆介面（`screen.png`，示意圖）。介面改版後，先執行 `build_kindle_app.py`，再執行 `python screen.py` 重新擷取。已安裝 Blender 時，可按「Blender 渲染圖」把目前尺寸輸出成 PNG。
 
@@ -46,6 +75,8 @@ Releases 的 Windows 程式是較早的 [cad-v1.0.0](https://github.com/panggihs
 需要 text-to-cad 的 `cad` 命令。CAD 部分不需要網路，收音機和天氣預報需要。3D 預覽使用 three.js（MIT 授權，放在 `three/`）。介面執行時可用 `python test_gui.py` 測試。
 
 ## Windows 程式
+
+Releases 的 Windows 程式是較早的 [cad-v1.0.0](https://github.com/panggihsieh/kindle/tree/cad-v1.0.0/rack/typewriter)，還沒有 Type-C 充電孔、楔形滑軌與 v3，不要和這裡的零件混用。
 
 不想安裝 Python 和 `cad`，可到 [Releases](https://github.com/panggihsieh/kindle/releases) 下載 `Kindle-Typewriter-CAD.zip`，解壓縮後執行 `Kindle-Typewriter-CAD.exe`，瀏覽器會開啟同一個介面。關閉黑色視窗就會結束。程式沒有數位簽章，Windows 可能會先跳出警告。建好的模型存在 `%LOCALAPPDATA%\Kindle-Typewriter-CAD`，刪除程式時可一併刪除。
 

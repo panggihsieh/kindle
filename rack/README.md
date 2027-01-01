@@ -1,8 +1,8 @@
 # Kindle Touch 與 e-Power QI10000 支架
 
-## 打字機版（兩件式，可調尺寸）
+## 打字機版（可調尺寸）
 
-機身與滾筒兩件，後方附充電座，並有可調裝置厚度、凹槽深度與膨脹係數及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
+機身與滾筒兩件，後方附充電座。v3 的充電座可以和閱讀器座分開。另有可調裝置厚度、凹槽深度與膨脹係數及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
 
 ![打字機支架](typewriter/front.png)
 

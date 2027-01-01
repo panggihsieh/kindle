@@ -2,6 +2,8 @@
 
 Two parts: body (keys, Kindle slot, rear charging dock) and roller.
 The body is solid and prints without support.
+v3 is the same body in two parts, reader() and charger(), joined by two upright
+dovetails: the charger drops onto the reader from above and lifts off again.
 X = width, Y = front to back, Z = up. Device positions match stable117.
 Sizes and fit clearances live in params.toml.
 Adapted from "Typewriter Kindle & E-Reader Stand" by Artem Novichkov
@@ -11,6 +13,7 @@ original files. Same license; see ATTRIBUTION.txt.
 import json
 import os
 import tomllib
+from functools import cache
 from pathlib import Path
 import build123d as b
 from math import radians, sin, cos, tan, hypot
@@ -25,7 +28,7 @@ for name, value in json.loads(os.environ.get('DOCK_SET', '{}')).items():   # use
     P[part][field] = float(value)
 OUT = Path(os.environ.get('DOCK_OUT', '.'))
 K, BANK, CABLE = P['kindle'], P['bank'], P['cable']
-PORT = P['port']
+PORT, JOINT = P['port'], P['joint']
 GROW = P['print']['expansion']               # allowance per side for printed pockets
 LOCK = P['roller']['gap'] + GROW             # per side, with the roller flush
 WEDGE = P['roller']['taper']                 # the rails widen by this per mm, on each side
@@ -51,6 +54,8 @@ FLANK = 1.7/2.4                              # undercut of the rails per mm of h
 RAILS = (-SLOT_W/2+5.5, SLOT_W/2-32.5)       # left ends of the 12 mm rails
 KEYS = min(11.6, (WIDTH-22)/10)              # key pitch
 RISE = radians(48)                           # slope of hidden overhangs, prints without support
+NECK, TAIL, DEEP = 4.0, 6.5, 5.0             # dovetails of the v3 joint: half widths and depth
+SEAM = JOINT['gap'] + 2*GROW                 # per side: both halves of the joint are printed
 LOW = (b.Align.CENTER, b.Align.CENTER, b.Align.MIN)
 PLUG_Y = min(SLOT_Y-1.5, BACK_Y-(K['thickness']/2+5)*cos(LEAN)-10*sin(LEAN)-.6)
 WINDOW = 26 if K['home_button'] else 0
@@ -63,6 +68,7 @@ FRONT = -56
 COWL_Y = back_y(TOP) + 7 + COWL
 BANK_Y = COWL_Y + 9 + BANK_D/2               # centre of the power bank
 REAR = BANK_Y + BANK_D/2 + 20
+JOINT_X = max(BANK_W/2-3.6, CABLE['width']/2+9.2)          # in line with the battery dock, clear of the cable opening
 assert KEYS >= 10 and RAILS[1] > 22, 'Kindle too narrow for this layout'
 assert BANK['width'] < WIDTH-20, 'power bank too wide'
 
@@ -158,7 +164,9 @@ def port_side(s):
     return s-yz(port(), BANK_W/2-1, wall+PORT['rim']+1)
 
 
-def body():
+@cache                                       # shared by the one-piece and the two-part body
+def housing():
+    """Keys, Kindle slot and the whole base plate, without the battery dock."""
     base = block(0, (FRONT+REAR)/2, 0, WIDTH, REAR-FRONT, 5, 12)
     base = b.fillet(base.edges().group_by(b.Axis.Z)[-1], 1)
     # Housing: key slope, flat deck, Kindle rest and rounded rear cowl.
@@ -182,19 +190,73 @@ def body():
     shoulder = SLOT_Z-2
     s -= xz([(-c, FLOOR), (c, FLOOR), (c, shoulder), (0, shoulder+c), (-c, shoulder)], PLUG_Y, COWL_Y+5)
     s -= block(0, (SLOT_Y+BANK_Y-10)/2, -1, 24, BANK_Y-10-SLOT_Y+2, 8, 5)
-    # Rear charging dock: two corner cradles around the power bank.
+    return s
+
+
+def cradles(s, post=None):
+    """Rear charging dock: two corner cradles around the power bank, each with an optional post towards the Kindle."""
     w, d = BANK_W, BANK_D
     c = min(26, w/2-8.5)                     # keep the cable opening free
     for side in (-1, 1):
         cheek = block(side*(w/2+4-c/2), BANK_Y, 4, c, d+8, FLOOR-4+BANK['grip'], 4)
         cheek -= block(side*(w/2-15), BANK_Y, 3, 30, d, BANK['grip']+3, 1)
         s += b.fillet(cheek.edges().group_by(b.Axis.Z)[-1], 1.5)
-    s = port_side(s)
+        if post:
+            y = BANK_Y-d/2-2
+            s += b.Pos(side*JOINT_X, (post+y)/2, 4)*b.Box(15.2, y-post, FLOOR-4+BANK['grip']-2, align=LOW)
+    return port_side(s)
+
+
+def feet(s, *rows):
     for x in (14-WIDTH/2, WIDTH/2-14):                      # 12 x 2 mm adhesive feet
-        for y in (FRONT+14, REAR-14):
+        for y in rows:
             s -= b.Pos(x, y, 0)*b.Cylinder(6.2, 2)
     s.color = '#40777b'
     return s
+
+
+def body():
+    """v1: one piece."""
+    return feet(cradles(housing()), FRONT+14, REAR-14)
+
+
+def dovetail(x, grow=0.0):
+    """Upright rail on the charger, or its groove in the reader (grown). The lower end slopes, so that
+    the rail prints without support and the charger hangs on it when the reader is picked up."""
+    y, lean = COWL_Y, (TAIL-NECK)/DEEP
+    k = grow*hypot(1, lean)                                       # sideways, for a gap of grow square to the flanks
+    top = TOP+1 if grow else min(TOP-COWL, FLOOR+BANK['grip']-2)
+    n, w, d = NECK+k, TAIL+k+grow*lean, DEEP+grow
+    root = .01 if grow else SEAM+1
+    s = b.extrude(b.Polygon((-n, y+root), (-n, y), (-w, y-d), (w, y-d), (n, y), (n, y+root), align=None), amount=top)
+    if not grow:                                                  # printed corners are never sharp
+        s = b.fillet(s.edges().filter_by(b.Axis.Z).group_by(b.Axis.Y)[0], .8)
+    z, t = FLOOR-(.4 if grow else 0), tan(RISE)
+    return b.Pos(x, 0, 0)*(s & yz([(y+2, z-2*t), (y-9, z+9*t), (y-9, top+20), (y+2, top+20)], -20, 20))
+
+
+def reader():
+    """v3, front part: keys and Kindle slot, with two grooves in the back."""
+    s = housing() & b.Pos(0, COWL_Y, -5)*b.Box(400, 400, 200, align=(b.Align.CENTER, b.Align.MAX, b.Align.MIN))
+    for x in (-JOINT_X, JOINT_X):
+        s -= dovetail(x, SEAM)
+    return feet(s, FRONT+14, COWL_Y-8)
+
+
+def charger():
+    """v3, rear part: battery dock with two rails."""
+    face = COWL_Y+SEAM
+    s = housing() & b.Pos(0, face, -5)*b.Box(400, 400, 200, align=(b.Align.CENTER, b.Align.MIN, b.Align.MIN))
+    s = cradles(s, face)
+    for x in (-JOINT_X, JOINT_X):
+        s += dovetail(x)
+    return feet(s, face+8, REAR-14)
+
+
+def joint_test(f, c):
+    """The lower 18 mm of one rail and its groove, with the real clearances."""
+    cut = b.Pos(JOINT_X, COWL_Y, 2)*b.Box(18, 16, 18, align=LOW)
+    return b.Compound(children=[b.Part((b.Pos(x-JOINT_X, -COWL_Y, -2)*(o & cut)).wrapped) for x, o in ((-12, f), (12, c))])
 
 
 def roller():
@@ -289,4 +351,13 @@ if __name__ == '__main__':
           f'{BANK_D:.1f}, bank y {BANK_Y:.2f}, kindle at y {BACK_Y:.3f} z {SLOT_Z}, deck {LIP:.2f}, slot depth at front {LIP-SLOT_Z-GAP*sin(LEAN):.2f}')
     b.export_stl(p, str(OUT/'Kindle-typewriter-body.stl'), tolerance=.03, angular_tolerance=.15)
     b.export_stl(b.Pos(0, 0, -LIP)*r, str(OUT/'Kindle-typewriter-roller.stl'), tolerance=.03, angular_tolerance=.15)
+    # v3: the same checks for the two-part body, and the joint itself.
+    f, c = reader(), charger()
+    for n, o in (('v3 reader', f), ('v3 charger', c)):
+        print(n, 'valid', o.is_valid, 'solids', len(o.solids()), [round(v, 1) for v in o.bounding_box().size], 'cm3', round(o.volume/1000, 1))
+    print('v3 clash', {n: round(clash(f, o)+clash(c, o), 2) for n, o in things.items()}, 'roller', clash(f, r))
+    print('v3 joint: together', clash(f, c), 'lifting', [clash(f, b.Pos(0, 0, z)*c) for z in (1, 10, 30, 50)],
+          'pulled back 1 mm', clash(f, b.Pos(0, 1, 0)*c), 'sideways 1 mm', clash(f, b.Pos(1, 0, 0)*c), 'dropped 1 mm', clash(f, b.Pos(0, 0, -1)*c))
+    for n, o in (('reader', f), ('charger', c), ('joint-test', joint_test(f, c))):
+        b.export_stl(o, str(OUT/f'Kindle-typewriter-v3-{n}.stl'), tolerance=.03, angular_tolerance=.15)
     b.export_stl(fit_test(p, r), str(OUT/'Kindle-typewriter-fit-test.stl'), tolerance=.03, angular_tolerance=.15)
