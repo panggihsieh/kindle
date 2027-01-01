@@ -62,12 +62,14 @@ button:disabled,.off{opacity:.45;pointer-events:none}
 
 
 <div class="buttons"><button form="form" class="main" id="go">立即重建</button>
-<a class="dl main off" id="both">兩件 STL（ZIP）</a>
+<a class="dl main off" id="v3">下載 v3 STL（ZIP）</a>
 <button type="button" id="photo" class="dl off">Blender 渲染圖</button>
-<a class="dl off" id="body">機身 STL</a>
+<a class="dl off" id="reader">閱讀器座 STL</a>
+<a class="dl off" id="charger">充電座 STL</a>
 <a class="dl off" id="roller">滾筒 STL</a>
-<a class="dl off" id="fit-test">試配件 STL</a></div>
-<a class="dl off" id="v3">v3 分離式 STL（ZIP：閱讀器座、充電座、滾筒、接合測試件）</a>
+<a class="dl off" id="joint-test">接合測試件 STL</a>
+<a class="dl off" id="fit-test">凹槽試配件 STL</a>
+<a class="dl off" id="v1">一體式 v1（ZIP）</a></div>
 <p class="credit">改作自 <a href="https://www.printables.com/model/1886726-typewriter-kindle-e-reader-stand" target="_blank" rel="noopener">Typewriter Kindle &amp; E-Reader Stand</a>，作者 Artem Novichkov。原作與本改作皆採用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>，不得用於商業目的。</p>
 </aside></div>
 <section id="app" aria-label="專案介面"><div id="fit"><iframe title="行事曆與網路收音機" allow="autoplay"></iframe></div></section>
@@ -83,7 +85,7 @@ addEventListener('resize',fitAll);fitAll();
 document.getElementById('calendar').onchange=e=>{                 // the calendar app loads only when it is wanted
   const f=document.querySelector('#fit iframe');document.body.classList.toggle('calendar',e.target.checked);
   if(e.target.checked)f.src='/app/';else f.removeAttribute('src');fitAll()};
-const $=id=>document.getElementById(id), links=['both','body','roller','fit-test','v3'];
+const $=id=>document.getElementById(id), links=['v3','reader','charger','roller','joint-test','fit-test','v1'];
 let fields=[], built=null, devices=[];
 const SPEC=['height','width','thickness','home_button','screen_bottom'], box=k=>$('kindle-'+k);
 const fits=d=>d&&SPEC.every(k=>+box(k).value===d[k]);
@@ -129,7 +131,7 @@ async function rebuild(){
     links.forEach(l=>$(l).href='/files/'+d.id+'/'+l);
     $('photo').dataset.url='/files/'+d.id+'/picture';
     clearInterval(tick);
-    $('msg').textContent='完成。機身 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm。凹槽實際寬度：閱讀器 '+d.layout.slot.toFixed(1)+' mm，電池 '+d.layout.pocket.toFixed(1)+' mm。';
+    $('msg').textContent='完成。組合後 '+d.layout.size.map(n=>Math.round(n)).join(' × ')+' mm。凹槽實際寬度：閱讀器 '+d.layout.slot.toFixed(1)+' mm，電池 '+d.layout.pocket.toFixed(1)+' mm。';
     d.warnings.forEach(w=>{const li=document.createElement('li');li.textContent=w;$('warn').append(li)});
     stale();fitAll();
     if(window.showModel)window.showModel(d);else window.pending=d;
@@ -189,20 +191,21 @@ function warp(geo,move){
   const out=geo.clone(),p=out.attributes.position;
   for(let i=0;i<p.count;i++)p.setXYZ(i,...move(p.getX(i),p.getY(i),p.getZ(i)));
   p.needsUpdate=true;out.computeVertexNormals();return out}
-function warpBody(geo,A,B){
+function warpBody(geo,rear,A,B){                                    // rear: 0 reader stand, 1 battery dock
   const zs=D=>[0,5,11,D.lip,D.lip+28], zr=D=>[0,5,D.grip], xs=D=>[0,D.slotW/2,D.width/2], xr=D=>[0,D.bankW/2,D.bankW/2+4,D.width/2],
     ys=(D,z)=>[-56,0,D.frontAt(z),D.backAt(z),D.cowl,D.bank-D.bankD/2,D.bank+D.bankD/2,D.rear],
     a=[zs(A),zr(A),xs(A),xr(A)], b=[zs(B),zr(B),xs(B),xr(B)];
   return warp(geo,(x,y,z)=>{
-    const rear=y>A.cowl+.01?1:0, nz=along(z,a[rear],b[rear]);
+    const nz=along(z,a[rear],b[rear]);
     return[Math.sign(x)*along(Math.abs(x),a[2+rear],b[2+rear]),along(y,ys(A,z),ys(B,nz)),nz]})}
 function warpRoller(geo,A,B){
   const a=[0,A.slotW/2,A.width/2],b=[0,B.slotW/2,B.width/2];
   return warp(geo,(x,y,z)=>[Math.sign(x)*along(Math.abs(x),a,b),y+B.roll-A.roll,z])}
+const PARTS=['reader','charger','roller'];
 let exact=null, loading=0;
-function render(L,body,roller){
+function render(L,reader,charger,roller){
   const g=new T.Group(),D=dims(L);
-  g.add(new T.Mesh(body,mat(0x3f8084)));const r=new T.Mesh(roller,mat(0x2a2f35));r.position.z=D.lip;g.add(r);
+  g.add(new T.Mesh(reader,mat(0x3f8084)),new T.Mesh(charger,mat(0x3f8084)));const r=new T.Mesh(roller,mat(0x2a2f35));r.position.z=D.lip;g.add(r);
   devices=new T.Group();devices.visible=document.getElementById('devices').checked;
   const K=L.kindle,B=L.bank,k=new T.Group(),sw=window.screenWidth(K),sh=sw*4/3;
   const kb=new T.Mesh(new RoundedBoxGeometry(K.width,K.thickness,K.height,4,Math.min(4,K.thickness/2-.1)),mat(0x74797d));kb.position.set(0,-K.thickness/2,K.height/2);
@@ -210,7 +213,7 @@ function render(L,body,roller){
   k.add(kb,s);k.position.set(0,D.back,D.slotZ);k.rotation.x=-K.tilt*Math.PI/180;
   const p=new T.Mesh(new RoundedBoxGeometry(B.width,B.depth,B.height,4,Math.min(5,B.depth/2-.1)),mat(0x33383e));p.position.set(0,D.bank,D.floor+B.height/2);
   devices.add(k,p);g.add(devices);
-  if(group){scene.remove(group);group.traverse(o=>{if(o.isMesh&&o.geometry!==exact.body&&o.geometry!==exact.roller)o.geometry.dispose();if(o.isMesh)o.material.dispose()})}
+  if(group){scene.remove(group);group.traverse(o=>{if(o.isMesh&&!PARTS.some(p=>exact[p]===o.geometry))o.geometry.dispose();if(o.isMesh)o.material.dispose()})}
   group=g;scene.add(g);
   if(first){first=false;look('250,-430,190')}else draw()}
 window.preview=v=>{
@@ -219,12 +222,12 @@ window.preview=v=>{
   const L=structuredClone(exact.L);
   for(const[n,x]of Object.entries(v)){const[a,b]=n.split('.');L[a][b]=x}
   const A=dims(exact.L),B=dims(L);
-  render(L,warpBody(exact.body,A,B),warpRoller(exact.roller,A,B))};
+  render(L,warpBody(exact.reader,0,A,B),warpBody(exact.charger,1,A,B),warpRoller(exact.roller,A,B))};
 window.showModel=async d=>{
   const mine=++loading;
-  const [body,roller]=await Promise.all(['body','roller'].map(p=>load.loadAsync('/files/'+d.id+'/'+p)));
+  const [reader,charger,roller]=await Promise.all(PARTS.map(p=>load.loadAsync('/files/'+d.id+'/'+p)));
   if(mine!==loading)return;
-  const old=exact;exact={L:d.layout,body,roller};render(d.layout,body,roller);
-  if(old){old.body.dispose();old.roller.dispose()}};
+  const old=exact;exact={L:d.layout,reader,charger,roller};render(d.layout,reader,charger,roller);
+  if(old)PARTS.forEach(p=>old[p].dispose())};
 if(window.pending)window.showModel(window.pending);
 </script></body></html>

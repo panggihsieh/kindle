@@ -26,7 +26,8 @@ paper, white, orange = mat('paper', (.72, .73, .68)), mat('ivory', (.79, .765, .
 def stl(name, m, z=0):
     bpy.ops.wm.stl_import(filepath=os.path.join(DIR, name)); o = bpy.context.object
     o.location.z = z; o.data.materials.append(m); return o
-body = stl('Kindle-typewriter-body.stl', teal); stl('Kindle-typewriter-roller.stl', black, L['lip'])
+stl('Kindle-typewriter-v3-reader.stl', teal); charger = stl('Kindle-typewriter-v3-charger.stl', teal)
+stl('Kindle-typewriter-roller.stl', black, L['lip'])
 
 def box(p, d, m, r=0, parent=None):
     bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object
@@ -96,6 +97,6 @@ shot('front', (260, -520, 300), (0, 28, mid), 280*big)
 if not ONE:
     shot('rear', (-300, 495, 315), (0, 28, mid-4), 280*big)
     shot('port', (470, 150, 210), (20, y-5, 32), 150)
-    for o in extras | {body}: o.hide_render = True                      # v3: the charger lifted off the reader
-    stl('Kindle-typewriter-v3-reader.stl', teal); stl('Kindle-typewriter-v3-charger.stl', teal, 62)
+    for o in extras: o.hide_render = True                               # the charger lifted off the reader
+    charger.location.z = 62
     shot('v3', (-300, 495, 315), (0, 40, mid-20), 250*big)

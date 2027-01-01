@@ -39,9 +39,11 @@ FIELDS = {
     'bank.grip': ('電池凹槽深度', 15, 90),
     'print.expansion': ('膨脹係數', 0, 0.5),
 }
-FILES = {'body': 'Kindle-typewriter-body.stl', 'roller': 'Kindle-typewriter-roller.stl',
-         'fit-test': 'Kindle-typewriter-fit-test.stl'}
-V3 = [f'Kindle-typewriter-v3-{n}.stl' for n in ('reader', 'charger', 'joint-test')]    # body in two parts
+FILES = {'reader': 'Kindle-typewriter-v3-reader.stl', 'charger': 'Kindle-typewriter-v3-charger.stl',
+         'roller': 'Kindle-typewriter-roller.stl', 'joint-test': 'Kindle-typewriter-v3-joint-test.stl',
+         'fit-test': 'Kindle-typewriter-fit-test.stl', 'body': 'Kindle-typewriter-body.stl'}
+ZIPS = {'v3': ('reader', 'charger', 'roller', 'joint-test', 'fit-test'),    # official: charger lifts off
+        'v1': ('body', 'roller', 'fit-test')}                              # one piece
 APP = HERE/'app' if PACKED else HERE.parents[1]/'dist'/'meishan'   # built by build_kindle_app.py
 SCRIPTS = ('three.module.min.js', 'OrbitControls.js', 'STLLoader.js', 'RoundedBoxGeometry.js')
 KEEP = 40                                    # built sizes kept on disk
@@ -289,13 +291,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, picture(out), 'image/png')
                 except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
                     return self.reply(500, {'error': str(e)})
-            if parts[2] in ('both', 'v3'):
+            if parts[2] in ZIPS:
                 data = io.BytesIO()
                 with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as z:
-                    for name in (V3 if parts[2] == 'v3' else [FILES['body']])+[FILES['roller']]:
-                        z.write(out/name, name)
+                    for n in ZIPS[parts[2]]:
+                        z.write(out/FILES[n], FILES[n])
                     z.write(HERE/'ATTRIBUTION.txt', 'ATTRIBUTION.txt')
-                return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{"v3-" if parts[2] == "v3" else ""}{out.name}.zip')
+                return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{parts[2]}-{out.name}.zip')
         self.reply(404, {'error': 'not found'})
 
     def radio(self, number):

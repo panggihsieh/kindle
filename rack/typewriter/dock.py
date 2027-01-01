@@ -1,9 +1,10 @@
 """Typewriter dock for Kindle Touch and e-Power QI10000. Units: mm.
 
-Two parts: body (keys, Kindle slot, rear charging dock) and roller.
-The body is solid and prints without support.
-v3 is the same body in two parts, reader() and charger(), joined by two upright
-dovetails: the charger drops onto the reader from above and lifts off again.
+v3, the official version, has three parts: reader (keys and Kindle slot), charger
+(rear battery dock) and roller. Two upright dovetails join the first two: the
+charger drops onto the reader from above and lifts off again.
+body() is v1, the reader and the charger in one piece. All parts are solid and
+print without support.
 X = width, Y = front to back, Z = up. Device positions match stable117.
 Sizes and fit clearances live in params.toml.
 Adapted from "Typewriter Kindle & E-Reader Stand" by Artem Novichkov
