@@ -13,6 +13,7 @@
 #   alarm HHMM, sound, 1 on or 0 off, for example 0630b1.
 # The timer limits how long the radio plays: "work" is only in work hours (it waits and
 # goes on by itself), 1 to 4 stops it after that many hours.
+# While nothing plays, this script looks for commands less often and lets Wi-Fi sleep.
 # Only stations listed in stations.txt can be played.
 # emergency.sh runs a copy from /tmp so no file stays open on the USB storage.
 
@@ -26,6 +27,11 @@ UPTIME="/proc/uptime"
 PCM="/proc/asound/card0/pcm0p/sub0/status"
 SPEAKER="/sys/devices/system/wm8962_codec_diags_volume/wm8962_codec_diags_volume0/wm8962_codec_diags_volume"
 HEADSET="/sys/devices/system/wm8962_headset/wm8962_headset0/wm8962_headset"
+# 1 switches Wi-Fi off while the clock is shown and nothing plays, 0 leaves it alone.
+SAVE_WIFI=1
+# Exists while this script keeps Wi-Fi off. Not on the USB storage, and it survives a
+# restart, so that Wi-Fi never stays off for good.
+WIFI_MARK="/var/local/meishan-wifi-off"
 
 mkdir -p "${TMP}" && cd / || exit 1
 if [ -f "${TMP}/pid" ] && kill -0 "$(cat "${TMP}/pid")" 2>/dev/null ; then
@@ -57,6 +63,7 @@ sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current 
 source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP="" frozen=""
 title="" timer="" until="" worked=""              # until: uptime at which the timer ends
 active="" fallback=""                             # active: the Rust player is in use now
+up=0 wifi_off="" net_wait=0 pending=""            # see "Wi-Fi sleep"
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "${APP_DIR}/radio.log" ; }
 
@@ -234,7 +241,7 @@ stop_player()
 		kill -9 "${pid}" 2>/dev/null
 		wait "${pid}" 2>/dev/null
 	done
-	source_pid="" player_pid="" title=""
+	source_pid="" player_pid="" title="" pending=""
 	rm -f "${STAT}.title"
 }
 
@@ -328,11 +335,18 @@ play_station()
 		return
 	fi
 	set_volume "${volume}"
+	wake_wifi "radio"
 	report connecting
 	log_memory
 	if [ -z "${engine}${DUMP}" ] && sed -n "$((station + 1))p" "${TMP}/stations" | grep -q m3u8 ; then
 		go_idle
 		report failed
+		return
+	fi
+	if [ "${net_wait:-0}" -gt 0 ] ; then
+		# The main loop starts the player as soon as there is a connection.
+		stop_player
+		pending=1
 		return
 	fi
 	start_player
@@ -396,11 +410,123 @@ check_timer()
 			play_station ;;
 		[1-4])
 			read -r up rest < "${UPTIME}"
-			[ "${up%%.*}" -ge "${until}" ] || return
+			up="${up%%.*}"
+			[ "${up}" -ge "${until}" ] || return
 			log "timer: stopped after ${timer} h"
 			go_idle
 			report stopped ;;
 	esac
+}
+
+# ---- Wi-Fi sleep ----
+#
+# Wi-Fi sleeps when the clock is in front and nothing has played for two minutes, also
+# while the radio waits for work hours. It comes back for the radio, two minutes before
+# work hours begin, once an hour for the weather, and when another app is opened.
+# wifi_off: 1 while this script keeps it off. net_wait: seconds left for it to connect.
+
+wireless() { lipc-set-prop com.lab126.cmd wirelessEnable "$1" > /dev/null 2>&1 ; }
+
+online()
+{
+	case "$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)" in
+		CONNECTED) return 0 ;;
+		'') awk '$2 == "00000000" { found = 1 } END { exit !found }' /proc/net/route 2>/dev/null ;;
+		*) return 1 ;;
+	esac
+}
+
+sleep_wifi()
+{
+	# Without the mark nothing would switch it on again after a crash.
+	{ echo 1 > "${WIFI_MARK}" ; } 2>/dev/null || return 0
+	wireless 0
+	wifi_off=1 bars=-1 window="" net_wait=0 rejoined=0
+	look_at=$((up + 30)) weather_at=$((up + 3600)) wifi_at="${up}"
+	log "wifi off"
+}
+
+# wake_wifi <reason for the log>
+wake_wifi()
+{
+	[ -n "${wifi_off:-}" ] || return 0
+	wireless 1
+	rm -f "${WIFI_MARK}"
+	wifi_off="" net_wait=60 idle_since="${up}" wifi_at="${up}"
+	log "wifi on: $1"
+}
+
+# Once a second after Wi-Fi was switched on, until it is connected.
+check_net()
+{
+	[ "${net_wait}" -gt 0 ] || return 0
+	net_wait=$((net_wait - 1))
+	if online ; then
+		log "wifi connected, $((60 - net_wait)) s"
+		net_wait=0 wifi_at="${up}"
+		return
+	fi
+	case "${net_wait}" in
+		# It does not always come back by itself: switch it off and on once more.
+		30) wireless 0 ;;
+		27) wireless 1 ;;
+		0) log "wifi not connected" ;;
+	esac
+}
+
+# The two minutes before work hours. "checked" is the current minute.
+work_soon()
+{
+	case "${checked}" in 075[89]|132[89]) ;; *) return 1 ;; esac
+	case "$(date +%w)" in [1-5]) return 0 ;; esac
+	return 1
+}
+
+manage_wifi()
+{
+	[ "${SAVE_WIFI}" = 1 ] || return 0
+	case "${want}" in
+		play) idle_since="" window="" ; return ;;
+		ring) return ;;
+		wait) if work_soon ; then wake_wifi "work hours" ; idle_since="${up}" ; return ; fi ;;
+	esac
+	if [ -n "${wifi_off}" ] ; then
+		if [ "${up}" -ge "${weather_at}" ] ; then
+			wake_wifi "weather"
+			window="${up}" fetched_before="${fetched}"
+			return
+		fi
+		[ "${up}" -ge "${look_at}" ] || return 0
+		look_at=$((up + 30))
+		front="$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)"
+		if [ -n "${front}" ] && [ "${front}" != com.meishan.clock ] ; then
+			wake_wifi "${front}"
+		elif [ "${bars}" -ge 1 ] ; then
+			# Some firmware joins the network again by itself.
+			rejoined=$((rejoined + 1))
+			[ "${rejoined}" -gt 1 ] || log "wifi came back by itself"
+			wireless 0
+		fi
+		return
+	fi
+	[ -n "${idle_since}" ] || idle_since="${up}"
+	if [ -n "${window}" ] ; then
+		# The page notes when it has received the forecast.
+		[ "${fetched}" != "${fetched_before}" ] || [ $((up - window)) -ge 180 ] || return 0
+	else
+		[ $((up - idle_since)) -ge 120 ] || return 0
+	fi
+	[ "${up}" -ge "${look_at}" ] || return 0
+	look_at=$((up + 10))
+	[ "${wifi_return}" = off ] || { idle_since="${up}" ; return ; }
+	if [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" != com.meishan.clock ] ; then
+		idle_since="${up}" window=""
+		return
+	fi
+	# Never switch off what does not work now, nor take over the user's airplane mode.
+	online || return 0
+	[ "$(lipc-get-prop com.lab126.cmd wirelessEnable 2>/dev/null)" != 0 ] || return 0
+	sleep_wifi
 }
 
 # ---- Alarms ----
@@ -435,6 +561,18 @@ check_alarms()
 # ---- Commands from the page ----
 
 read_value() { sqlite3 "${DB}" "SELECT value FROM ItemTable WHERE key='$1';" 2>/dev/null ; }
+
+# Everything the main loop looks for, with a single start of sqlite3.
+read_page()
+{
+	line="$(sqlite3 "${DB}" "SELECT (SELECT value FROM ItemTable WHERE key='mswifi'),
+		(SELECT value FROM ItemTable WHERE key='msfetched'),
+		(SELECT value FROM ItemTable WHERE key='msradio');" 2>/dev/null)"
+	# Nothing was read, for example because the page was writing.
+	case "${line}" in *'|'*'|'*) ;; *) command="" wifi_request="" ; return ;; esac
+	wifi_request="${line%%|*}" line="${line#*|}"
+	fetched="${line%%|*}" command="${line#*|}"
+}
 
 handle()
 {
@@ -508,7 +646,8 @@ wifi_status()
 		print (db==0 && int($3)==0 ? 0 : db>=0 || db < -110 ? -1 : db>=-55 ? 3 : db>=-70 ? 2 : 1)
 		exit
 	}' /proc/net/wireless 2>/dev/null)"
-	echo "wifiStatus(${bars:--1},$(date +%s));" > "${APP_DIR}/wifi.js.new" &&
+	# The last value is 1 while Wi-Fi sleeps.
+	echo "wifiStatus(${bars:=-1},$(date +%s),${wifi_off:-0});" > "${APP_DIR}/wifi.js.new" &&
 		mv "${APP_DIR}/wifi.js.new" "${APP_DIR}/wifi.js"
 }
 
@@ -551,35 +690,58 @@ check_wifi_return()
 }
 
 wifi_last="$(read_value mswifi)"
-wifi_wait=0
 last="$(read_value msradio)"
+# Switched off by this script before a restart.
+if [ -f "${WIFI_MARK}" ] ; then
+	wireless 1
+	rm -f "${WIFI_MARK}"
+fi
+read -r up rest < "${UPTIME}"
+up="${up%%.*}"
+# The page gets its first forecast before Wi-Fi may sleep.
+fetched="$(read_value msfetched)"
+idle_since="" window="${up}" fetched_before="${fetched}" bars=-1 rejoined=0
+look_at=0 weather_at=0 wifi_at=0 minute_at=0
 alarms="$(read_value msalarm)"
 checked="$(date +%H%M)"
 report stopped
 
 while true ; do
-	sleep 1
-	check_alarms
+	# Counts below are in seconds while something plays, connects or Settings opens.
+	pause=1
+	case "${want},${wifi_return},${net_wait}" in stop,off,0|wait,off,0) pause=2 ;; esac
+	sleep "${pause}"
+	read -r up rest < "${UPTIME}"
+	up="${up%%.*}"
+	# Look at the clock when the next minute begins, and every 20 s in case it was set.
+	if [ "${up}" -ge "${minute_at}" ] ; then
+		second="$(date +%S)"
+		second=$((60 - ${second#0}))
+		[ "${second}" -le 20 ] || second=20
+		minute_at=$((up + second))
+		check_alarms
+	fi
 	check_wifi_return
 
 	if [ -f "${APP_DIR}/index.html" ] ; then
-		if [ "$wifi_wait" -le 0 ]; then
+		if [ "${up}" -ge "${wifi_at}" ] ; then
+			wifi_at=$((up + 30))
 			wifi_status
-			wifi_wait=30
 		fi
-		wifi_wait=$((wifi_wait - 1))
-		wifi_request="$(read_value mswifi)"
+		read_page
 		if [ -n "$wifi_request" ] && [ "$wifi_request" != "$wifi_last" ]; then
 			wifi_last="$wifi_request"
+			wake_wifi "settings"
 			open_wifi
 		fi
-		command="$(read_value msradio)"
 		if [ -n "${command}" ] && [ "${command}" != "${last}" ] ; then
 			last="${command}"
 			handle "${command}"
 			continue
 		fi
 		check_timer
+		check_net
+		manage_wifi
 	elif [ "${want}" = "play" ] || [ "${want}" = "wait" ] ; then
 		# Storage is lent to a computer over USB: the radio stops, alarms still ring.
 		go_idle
@@ -593,6 +755,10 @@ while true ; do
 
 	# Keep polling commands and alarms while muted, without retrying the stream.
 	[ "${want}" != play ] || [ "${level}" -ne 0 ] || continue
+	if [ -n "${pending}" ] ; then
+		[ "${net_wait}" -gt 0 ] || start_player
+		continue
+	fi
 	ticks=$((ticks + 1))
 	if kill -0 "${player_pid}" 2>/dev/null ; then
 		if sounding ; then

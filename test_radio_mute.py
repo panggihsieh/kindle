@@ -35,7 +35,8 @@ handle play,8,15,11
 end_ring
 [ "$state:$level:$running" = connecting:15:yes ]
 """
-        subprocess.run([bash, '-c', script], check=True)
+        # Not as an argument: Git Bash cuts those off after 8 KB.
+        subprocess.run([bash, '-s'], input=script.encode(), check=True)
 
     def test_failed_streams_do_not_block_commands(self):
         source = Path(__file__).with_name('kindle_app').joinpath('radio.sh').read_text(encoding='utf8')
@@ -68,4 +69,4 @@ esac
 """
         for mode in ('failed', 'silent', 'stalled', 'live'):
             with self.subTest(mode=mode):
-                subprocess.run([bash, '-c', 'mode=' + mode + '\n' + script], check=True, timeout=8)
+                subprocess.run([bash, '-s'], input=('mode=' + mode + '\n' + script).encode(), check=True, timeout=8)

@@ -171,8 +171,8 @@ watch_page()
     page="" known=0 lost="" missing=0 ticks=0 rss="" first=0 tries=0
     page_note "watch started"
     while true; do
-        sleep 1
-        ticks=$((ticks + 1))
+        sleep 2
+        ticks=$((ticks + 2))
         if [ -n "$page" ]; then
             if is_clock "$page"; then
                 [ $((ticks % 30)) -ne 0 ] || rss="$(awk '/^VmRSS/ { print $2 "K" }' "$PROC/$page/status" 2>/dev/null)"
@@ -184,7 +184,7 @@ watch_page()
             page="" missing=0 ticks=0
             continue
         fi
-        [ $((ticks % 5)) -eq 0 ] || continue
+        [ $((ticks % 4)) -eq 0 ] || continue
         # Lent to a computer: the system closes the page itself.
         if [ ! -f "$APP_DIR/index.html" ]; then
             lost="" missing=0

@@ -36,9 +36,9 @@ class RadioTimerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             uptime = Path(folder, 'uptime').as_posix()
             # The stubs come last, so they replace read_value from the script.
-            result = subprocess.run([bash, '-c', f'UPTIME="{uptime}"\n' + functions + SETUP + body],
-                                    capture_output=True, text=True, timeout=30)
-        self.assertEqual((result.returncode, result.stdout + result.stderr), (0, ''))
+            result = subprocess.run([bash, '-s'], input=(f'UPTIME="{uptime}"\n' + functions + SETUP + body).encode(),
+                                    capture_output=True, timeout=30)
+        self.assertEqual((result.returncode, (result.stdout + result.stderr).decode()), (0, ''))
 
     def test_work_hours(self):
         self.run_script(r"""

@@ -12,12 +12,19 @@ from clock_icons import encoded
 LUNAR_DAYS = 365 * 5
 OUT = Path('dist')
 
-WEATHER_JS = '''function refresh(){
+WEATHER_JS = '''// Wi-Fi sleeps while no radio plays. radio.sh wakes it once an hour for the forecast and
+// lets it sleep again as soon as "fetched" changes.
+var wifiAsleep=false,asked=0;
+function checkWeather(){
+var t=+new Date(),age=t-Number(get('fetched','0'));
+if(wifiAsleep||age>=0&&age<3540000||Math.abs(t-asked)<120000)return;
+asked=t;refresh()}
+function refresh(){
 var x=new XMLHttpRequest(),names=boot.places;x.open('GET',boot.api,true);x.onreadystatechange=function(){if(x.readyState!==4)return;try{
 var a=JSON.parse(x.responseText),i;if(a.length!==names.length)throw Error();
 for(i=0;i<names.length;i++)boot.weather[names[i]]=a[i].daily;
-put('forecast',JSON.stringify(boot.weather));weather();id('info').innerHTML=''
-}catch(e){id('info').innerHTML='無法更新預報，請確認 Wi-Fi'}fit()};x.send(null)}
+put('forecast',JSON.stringify(boot.weather));put('fetched',+new Date());weather();id('info').innerHTML=''
+}catch(e){if(!wifiAsleep)id('info').innerHTML='無法更新預報，請確認 Wi-Fi'}fit()};x.send(null)}
 try{var saved=JSON.parse(get('forecast','null'));if(saved)boot.weather=saved}catch(e){}
 try{kindle.appmgr.ongo=function(){kindle.chrome.setTitleBar('','日曆電台')}}catch(e){}
 '''
@@ -493,7 +500,7 @@ def main():
     html = html[:start] + 'function ping(k){}\n' + html[end:]
     start, end = html.index('function refresh(){'), html.index('id("battery").innerHTML')
     html = html[:start] + WEATHER_JS + html[end:]
-    html = swap(html, 'setInterval(refresh,900000)', 'refresh();setInterval(refresh,3600000)')
+    html = swap(html, 'setInterval(refresh,900000)', 'checkWeather();setInterval(checkWeather,300000)')
     # Kindle fonts make the page taller than the screen. Scrollbars then toggle, which
     # resizes the window and refits forever, so hide them and fit to the measured height.
     html = swap(html, 'body{margin:0;', 'html,body{height:100%;overflow:hidden}body{margin:0;')
@@ -560,11 +567,14 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.9')
+    html = swap(html, 'v.0.2.0', 'v.0.5.10')
     html = swap(html, 'function readBattery(){', """
-function wifiStatus(n,t){
- if(Math.abs(+new Date()/1000-t)>120)n=-1;
- id('wifi').innerHTML=icon('wifi'+(n<0?0:n),24)+' Wi-Fi'+(n<0?' ?':'');
+function wifiStatus(n,t,asleep){
+ if(Math.abs(+new Date()/1000-t)>120)n=-1,asleep=0;
+ wifiAsleep=!!asleep;
+ var s=icon('wifi'+(n<0?0:n),24)+' Wi-Fi'+(asleep?' 休眠':n<0?' ?':'');
+ if(id('wifi')._shown!==s)id('wifi').innerHTML=id('wifi')._shown=s;
+ if(n>0)checkWeather();
 }
 function readWifi(){
  var s=document.createElement('script');
