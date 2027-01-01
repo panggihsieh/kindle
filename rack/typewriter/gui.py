@@ -80,6 +80,8 @@ def warnings(d):
         out.append('閱讀器凹槽太深，滾筒會擋到螢幕。')
     if sum(hit['plug']) > .1:
         out.append('充電插頭的空間不足。')
+    if sum(hit['type_c']) > .1:
+        out.append('電池側面 Type-C 插頭的空間不足。')
     return out
 
 

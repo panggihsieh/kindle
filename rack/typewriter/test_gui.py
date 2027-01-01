@@ -37,10 +37,15 @@ class Gui(unittest.TestCase):
         self.assertAlmostEqual(L['lip']-min(floor)[1], SIZE['kindle.slot_depth'], 1)
         self.assertTrue(any(abs(z-L['lip']) < .01 for _, _, z in local))
         # Pocket: the inner wall ends 1 mm (corner radius) before the front and back faces.
-        wall = 30+.5+.2
-        near = min(abs(y-L['bank_y']) for x, y, z in v if abs(x-wall) < .01 and abs(z-5) < .01)
+        # Measured on the left, the right side has the opening for the Type-C plug.
+        wall = -(30+.5+.2)
+        near = min(abs(y-L['bank_y']) for x, y, z in v if abs(x-wall) < .01 and abs(z-L['bank_z']) < .01)
         self.assertAlmostEqual(2*(near+1), 22.4+2*(.5+.2), 1)
-        self.assertAlmostEqual(max(z for x, y, z in v if y > L['bank_y'])-5, SIZE['bank.grip'], 1)
+        self.assertAlmostEqual(max(z for x, y, z in v if y > L['bank_y'])-L['bank_z'], SIZE['bank.grip'], 1)
+        half = L['port']['width']/2
+        hole = {round(y-L['bank_y'], 2) for x, y, z in v if abs(x+wall) < .01 and abs(z-L['bank_z']) < .01}
+        self.assertTrue({-half, half} <= hole)
+        self.assertLess(sum(L['clash']['type_c']), .01)
 
     def test_device_list_matches_the_readme(self):
         with urllib.request.urlopen(URL+'/api/devices') as a:

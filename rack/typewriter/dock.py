@@ -1,6 +1,7 @@
 """Typewriter dock for Kindle Touch and e-Power QI10000. Units: mm.
 
 Two parts: body (keys, Kindle slot, rear charging dock) and roller.
+The body is solid and prints without support.
 X = width, Y = front to back, Z = up. Device positions match stable117.
 Sizes and fit clearances live in params.toml.
 Adapted from "Typewriter Kindle & E-Reader Stand" by Artem Novichkov
@@ -24,8 +25,10 @@ for name, value in json.loads(os.environ.get('DOCK_SET', '{}')).items():   # use
     P[part][field] = float(value)
 OUT = Path(os.environ.get('DOCK_OUT', '.'))
 K, BANK, CABLE = P['kindle'], P['bank'], P['cable']
-LOCK = P['roller']['gap']
+PORT = P['port']
 GROW = P['print']['expansion']               # allowance per side for printed pockets
+LOCK = P['roller']['gap'] + GROW             # per side, with the roller flush
+WEDGE = P['roller']['taper']                 # the rails widen by this per mm, on each side
 
 LEAN = radians(K['tilt'])
 T = tan(LEAN)
@@ -43,8 +46,11 @@ TOP = LIP + 28                               # rear cowl
 COWL = 18                                    # cowl radius
 ROLL_R, ROLL_Z = 8.5, LIP + 4.2
 SLIDE = 14                                   # travel of the roller lock
+SPARE = 2.5                                  # room to push the roller past flush
+FLANK = 1.7/2.4                              # undercut of the rails per mm of height
 RAILS = (-SLOT_W/2+5.5, SLOT_W/2-32.5)       # left ends of the 12 mm rails
 KEYS = min(11.6, (WIDTH-22)/10)              # key pitch
+RISE = radians(48)                           # slope of hidden overhangs, prints without support
 LOW = (b.Align.CENTER, b.Align.CENTER, b.Align.MIN)
 PLUG_Y = min(SLOT_Y-1.5, BACK_Y-(K['thickness']/2+5)*cos(LEAN)-10*sin(LEAN)-.6)
 WINDOW = 26 if K['home_button'] else 0
@@ -55,7 +61,7 @@ def back_y(z): return BACK_Y + (z-SLOT_Z)*T
 ROLL_Y = front_y(ROLL_Z) - (ROLL_R+.6)/cos(LEAN)
 FRONT = -56
 COWL_Y = back_y(TOP) + 7 + COWL
-BANK_Y = COWL_Y + 9 + BANK_D/2 # centre of the power bank
+BANK_Y = COWL_Y + 9 + BANK_D/2               # centre of the power bank
 REAR = BANK_Y + BANK_D/2 + 20
 assert KEYS >= 10 and RAILS[1] > 22, 'Kindle too narrow for this layout'
 assert BANK['width'] < WIDTH-20, 'power bank too wide'
@@ -83,11 +89,26 @@ def rod(x0, x1, y, z, r):
     return b.Pos((x0+x1)/2, y, z)*b.Cylinder(r, x1-x0, rotation=(0, 90, 0))
 
 
-def rail(x0, x1, grow=0.0, z0=0.0):
-    """Dovetail on the deck. The roller groove uses the same shape, grown."""
-    n, w, h = 2.6+grow, 4.3+grow, 2.4+grow
-    y = ROLL_Y
-    return yz([(y-n, LIP-z0), (y-n, LIP), (y-w, LIP+h), (y+w, LIP+h), (y+n, LIP), (y+n, LIP-z0)], x0, x1)
+def wedge(profile, x0, x1):
+    """Right half (y, z) of a rail section at x0, extruded so that both flanks spread by WEDGE."""
+    half = b.Plane.YZ*b.Polygon((-1.7, profile[0][1]), *profile, (-1.7, profile[-1][1]), align=None)
+    half = b.Pos(x0, 0, 0)*b.extrude(half, amount=(x1-x0)*hypot(1, WEDGE), dir=(1, WEDGE, 0))
+    return b.Pos(0, ROLL_Y, LIP)*(half+b.mirror(half, about=b.Plane.XZ))
+
+
+def rail(x):
+    """Wedge-shaped dovetail on the deck, narrow end left. Pushing the roller right
+    clamps it: the wedge stops it sideways, the undercut pulls it down onto the deck."""
+    n = 2.6-6*WEDGE
+    return wedge([(n, -1), (n, 0), (n+FLANK*2.4, 2.4)], x, x+12)
+
+
+def groove(x):
+    """Same flanks in the roller, LOCK wider. The mouth is cut back for the spread of the
+    first layer and the roof is higher than the rail, so that only the flanks touch."""
+    x0 = x-SPARE
+    n = 2.6-6*WEDGE+LOCK-SPARE*WEDGE
+    return wedge([(n+.35, -.01), (n+.35, .35/FLANK), (n+FLANK*2.8, 2.8)], x0, x+13)
 
 
 def key(x, y, letter):
@@ -116,6 +137,27 @@ def keys():
     return out
 
 
+def port(grow=0.0):
+    """Side view of the opening for the Type-C plug: straight sides, and a roof that prints without support."""
+    w, tip = min(PORT['width'], BANK_D-3)/2, 3                    # tip: half of the short bridge at the top
+    z = FLOOR+PORT['height']
+    top = z+(w-tip)*tan(RISE)
+    low = FLOOR if not grow else FLOOR-1                          # the rim is rooted in the base
+    k = grow*tan(RISE/2)                                          # offsets the slope by the same amount
+    side = [(w+grow, low), (w+grow, z+k), (tip+k, top+grow)]
+    if top > FLOOR+BANK['grip']-4:                                # too little wall left above: open to the top
+        side = [(w+grow, low), (w+grow, FLOOR+BANK['grip']+1)]
+    return [(BANK_Y+y, h) for y, h in side]+[(BANK_Y-y, h) for y, h in side[::-1]]
+
+
+def port_side(s):
+    """Opening in the right side of the battery dock, with a thicker rim."""
+    wall = BANK_W/2+4                                             # outer side of the battery dock
+    zone = b.Pos(0, BANK_Y, 0)*b.Box(400, BANK_D+8, FLOOR+BANK['grip']-1.5, align=LOW)
+    s += yz(port(2.4), wall-.5, wall+PORT['rim']) & zone
+    return s-yz(port(), BANK_W/2-1, wall+PORT['rim']+1)
+
+
 def body():
     base = block(0, (FRONT+REAR)/2, 0, WIDTH, REAR-FRONT, 5, 12)
     base = b.fillet(base.edges().group_by(b.Axis.Z)[-1], 1)
@@ -134,7 +176,7 @@ def body():
     for k in keys():
         s += k
     for x in RAILS:
-        s += rail(x, x+12, z0=1)
+        s += rail(x)
     # Plug room under the Kindle, arch through the cowl, floor slot for the cable.
     c = CABLE['width']/2
     shoulder = SLOT_Z-2
@@ -147,6 +189,7 @@ def body():
         cheek = block(side*(w/2+4-c/2), BANK_Y, 4, c, d+8, FLOOR-4+BANK['grip'], 4)
         cheek -= block(side*(w/2-15), BANK_Y, 3, 30, d, BANK['grip']+3, 1)
         s += b.fillet(cheek.edges().group_by(b.Axis.Z)[-1], 1.5)
+    s = port_side(s)
     for x in (14-WIDTH/2, WIDTH/2-14):                      # 12 x 2 mm adhesive feet
         for y in (FRONT+14, REAR-14):
             s -= b.Pos(x, y, 0)*b.Cylinder(6.2, 2)
@@ -173,26 +216,33 @@ def roller():
     s &= b.Pos(0, 0, LIP)*b.Box(400, 200, 40, align=LOW)
     if WINDOW:                               # finger window for the home button
         s -= b.Pos(0, y, LIP+3.3+WINDOW)*b.Cylinder(WINDOW, 40, rotation=(90, 0, 0))
-    # Lock: drop on 14 mm to the left, then push right onto the dovetails.
+    # Lock: drop on 14 mm to the left, then push right until the dovetails clamp.
+    wide = 2*(4.3+6*WEDGE+LOCK+.3)
     for x in RAILS:
-        s -= rail(x-.2, x+12+SLIDE+.6, grow=LOCK, z0=.01)
-        s -= b.Pos(x+12.6+SLIDE/2, y, LIP-1)*b.Box(SLIDE, 8.6+4*LOCK, 3.4+2*LOCK, align=LOW)
+        s -= groove(x)
+        s -= b.Pos(x+12.6+SLIDE/2, y, LIP-1)*b.Box(SLIDE, wide, 3.8, align=LOW)
     s.color = '#22262b'
     return s
 
 
+def gauge(w, d):
+    """Both ends of a w x d pocket on a flat strip. The side on the print bed is 0.5 mm wider
+    front to back: a device that stops at the step needs a little more clearance."""
+    wall, arm, wide, h = 2.4, min(14, w/3), 1.6, 4
+    s = b.Box(w+2*wall, d+2*wall, h, align=LOW)-b.Box(w-2*arm, 2*d, 3*h)
+    s -= b.Box(w, d, 3*h)+b.Box(w, d+.5, 2*wide)
+    return s+b.Pos(0, d/2+3.1, 0)*b.Box(w+2*wall, 5, .8, align=LOW)
+
+
 def fit_test(p, r):
-    """Thin gauges with the real clearances: Kindle slot, bank pocket, roller lock."""
-    out = []
-    # The second gauge of each pair is 0.5 mm wider and has a notch in one end.
-    for w, d, y in ((SLOT_W, GAP, 0), (SLOT_W, GAP+.5, -20), (BANK_W, BANK_D, 32), (BANK_W, BANK_D+.5, 90)):
-        out.append(b.Pos(0, y, 0)*(b.Box(w+6, d+6, 6, align=LOW) - b.Box(w, d, 20)))
-    out[1] -= b.Pos(SLOT_W/2+3, -20, 3)*b.Box(3, 4, 20, align=LOW)
-    out[3] -= b.Pos(BANK_W/2+3, 90, 3)*b.Box(3, 4, 20, align=LOW)
-    x = RAILS[0]+13.5
-    cut = b.Pos(x, ROLL_Y, LIP-3)*b.Box(32, 15, 30, align=LOW)
-    out.append(b.Pos(-20-x, 62-ROLL_Y, 3-LIP)*(p & cut))
-    out.append(b.Pos(20-x, 62-ROLL_Y, -LIP)*(r & cut))
+    """Small gauges with the real clearances: Kindle slot, bank pocket, roller lock."""
+    y1 = GAP/2+BANK_D/2+12
+    y2 = y1+BANK_D/2+17
+    out = [gauge(SLOT_W, GAP), b.Pos(0, y1, 0)*gauge(BANK_W, BANK_D)]
+    # One rail and its groove. Both pieces end flush when the fit is right.
+    x, cut = RAILS[0]+5, b.Box(18, 15, 8, align=LOW)
+    out.append(b.Pos(-12-x, y2-ROLL_Y, 2-LIP)*(p & b.Pos(x, ROLL_Y, LIP-2)*cut))
+    out.append(b.Pos(12-x, y2-ROLL_Y, -LIP)*(r & b.Pos(x, ROLL_Y, LIP-2)*cut))
     return b.Compound(children=[b.Part(o.wrapped) for o in out])
 
 
@@ -222,6 +272,8 @@ if __name__ == '__main__':
         plug=lean*b.Pos(0, back+2.5, -5.5)*b.Box(12, 15, 9),
         bank=b.Pos(0, BANK_Y, FLOOR+.01)*b.Box(BANK['width'], BANK['depth'], BANK['height'], align=LOW),
         screen=lean*b.Pos(0, -60, K['screen_bottom'])*b.Box(kw-26, 99, 120, align=LOW))
+    # Type-C plug in the side of the power bank, upright or flat, 6.5 to 17 mm above its lower end.
+    things['type_c'] = b.Pos(BANK['width']/2+15, BANK_Y, FLOOR+.3)*b.Box(30, min(12.4, BANK_D-4), PORT['height']-.3, align=LOW)
     if WINDOW:
         things['home_button'] = lean*b.Pos(0, -30, K['home_button'])*b.Box(18, 38, 5)
     hits = {n: (clash(p, o), clash(r, o)) for n, o in things.items()}
@@ -230,7 +282,7 @@ if __name__ == '__main__':
     print('clash locked', clash(p, r), 'dropped in', clash(p, b.Pos(-SLIDE, 0, 0)*r),
           'halfway', clash(p, b.Pos(-SLIDE/2, 0, 0)*r))
     print('lift when locked', clash(p, b.Pos(0, 0, 1)*r), 'lift when dropped in', clash(p, b.Pos(-SLIDE, 0, 1)*r))
-    (OUT/'layout.json').write_text(json.dumps(dict(P, back_y=BACK_Y, slot_z=SLOT_Z, bank_y=BANK_Y, lip=LIP, slot=GAP, pocket=BANK_D,
+    (OUT/'layout.json').write_text(json.dumps(dict(P, back_y=BACK_Y, slot_z=SLOT_Z, bank_y=BANK_Y, bank_z=FLOOR, lip=LIP, slot=GAP, pocket=BANK_D,
         slot_w=SLOT_W, pocket_w=BANK_W, clash=hits,
         size=[round(v, 1) for v in p.bounding_box().size])))
     print(f'slot {SLOT_W:.1f} x {GAP:.1f}, tilt {K["tilt"]}, bank pocket {BANK_W:.1f} x '

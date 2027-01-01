@@ -57,7 +57,7 @@ tex.image = bpy.data.images.load(os.path.join(HERE, 'screen.png'))
 m.node_tree.links.new(tex.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs[0]); o.data.materials.append(m)
 
 y, back = L['bank_y'], L['bank_y']+B['depth']/2
-box((0, y, 5+B['height']/2), (B['width'], B['depth'], B['height']), black, 5)
+box((0, y, L['bank_z']+B['height']/2), (B['width'], B['depth'], B['height']), black, 5)
 box((0, back, 131), (33, 1, 12), ink, .45); label('100%', (0, back+.6, 131), 6, paper, None, True)
 for r in (21, 23):
     bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=.65, location=(0, back, 84), rotation=(math.pi/2, 0, 0))
@@ -70,6 +70,13 @@ pts = [(0, L['back_y']+4, 17.5), (0, front-15, 8), (0, front-2, 16)]
 sp.bezier_points.add(len(pts)-1)
 for q, v in zip(sp.bezier_points, pts): q.co = v; q.handle_left_type = q.handle_right_type = 'AUTO'
 o = bpy.data.objects.new('cable', c); s.collection.objects.link(o); c.materials.append(orange)
+x, z = B['width']/2, L['bank_z']+L['port']['height']/2                 # Type-C plug in the right side of the power bank
+box((x+11, y, z), (22, 6.5, 12), gray, 1.5)
+c = bpy.data.curves.new('charger', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = 1.9
+sp = c.splines.new('BEZIER'); pts = [(x+21, y, z), (x+45, y+4, 4), (x+80, y+40, 2), (x+90, y+110, 2)]
+sp.bezier_points.add(len(pts)-1)
+for q, v in zip(sp.bezier_points, pts): q.co = v; q.handle_left_type = q.handle_right_type = 'AUTO'
+o = bpy.data.objects.new('charger', c); s.collection.objects.link(o); c.materials.append(gray)
 
 def aim(o, at): o.rotation_euler = (Vector(at)-o.location).to_track_quat('-Z', 'Y').to_euler()
 for p, power, size in (((-230, -210, 370), 2250000, 285), ((200, 180, 300), 1850000, 210), ((190, -180, 120), 660000, 210)):
@@ -86,3 +93,4 @@ mid = (h-4)/2
 shot('front', (260, -520, 300), (0, 28, mid), 280*big)
 if not ONE:
     shot('rear', (-300, 495, 315), (0, 28, mid-4), 280*big)
+    shot('port', (470, 150, 210), (20, y-5, 32), 150)
