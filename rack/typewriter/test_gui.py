@@ -74,7 +74,7 @@ class Gui(unittest.TestCase):
             z = zipfile.ZipFile(io.BytesIO(a.read()))
         self.assertEqual(z.namelist(), [gui.FILES[n] for n in gui.ZIPS['v1']]+[gui.CUP_FILES['pen-cup'], 'ATTRIBUTION.txt'])
         v = {f[i:i+3] for f in struct.iter_unpack('<12fH', z.read(gui.CUP_FILES['pen-cup'])[84:]) for i in (3, 6, 9)}
-        for axis, size in enumerate((141, 70.5, 100)):
+        for axis, size in enumerate((141, 70.5+1.2, 100)):        # 1.2: frame of the cable channel, in front
             self.assertAlmostEqual(max(p[axis] for p in v)-min(p[axis] for p in v), size, 2)
         # Opening around the cradles, above the wider mouth: battery + its clearances + 8 mm of cradle walls + the gap.
         left = max(x for x, y, z in v if x < 0 and abs(y) < 12.5 and abs(z-.6) < .01)

@@ -2,25 +2,26 @@
 
 It drops over the battery dock from above and closes around the outside of both cradles,
 which stay open at the top for the power bank. Left of them is a small compartment, behind
-them a row of cells. Right of them is a bay for the Type-C plug: its cable runs forward
-through a channel in the front wall, along the cowl and through the arch to the Kindle.
-The bay, its window and the channel are open at the bottom, so the cup goes on and off
-with the cable in place.
+them a row of cells. Right of them is room for the Type-C plug: its cable goes up, over the
+front edge of the right cradle, down between the two cradles and straight on through a channel
+in the middle of the front wall and the arch to the Kindle. Nothing of the cup is below the
+cable, so the cup goes on and off with the cable in place. The outer right side is closed.
 Width, depth and cells are [cup] in params.toml. The front stays in place, close to the cowl;
 a deeper cup reaches further back. Well past the base plate it gets a separate foot.
-Thin walls with diamond openings save material; they print upright without support.
+Thin closed walls save material, and every free edge is thicker. Prints upright without support.
 Does not fit v3. Same license as dock.py: CC BY-NC-SA 4.0, see ATTRIBUTION.txt.
 """
 import build123d as b
 import dock as d
 
-HEIGHT = 100                                 # whole cup, from the base plate up
+HEIGHT = max(100, d.BANK['grip']+20)         # whole cup, from the base plate up; the cable passes over the cradles
 WALL, DIVIDER, BOTTOM = 1.8, 1.6, 2.0
+LIP, LIP_H = 1.8, 5                          # the upper and lower edges are thicker by LIP, towards the inside
+FRAME = 2.4                                  # width of the thicker edge around the openings
 LINER = 1.6                                  # low walls left and right of the cradles
 FIT = d.P['cup']['gap']                      # per side around the cradles: this locates the cup
 RELIEF, RELIEF_Z = .3, .6                    # wider mouth, for the spread of the first layers
 BAY = 20                                     # least room for the cable beside the cradles
-BAND, RIB, MESH = 18, 3.0, 21                # solid band at the bottom, ribs, pitch of the openings
 
 DOCK_W, DOCK_D = d.BANK_W+8, d.BANK_D+8      # outside of the cradles
 HOLE_W, HOLE_D = DOCK_W+2*FIT, DOCK_D+2*FIT  # opening of the cup around them
@@ -59,48 +60,43 @@ def tunnel(p, q, h, flat):
     return [(p, Z0-1), (q, Z0-1), (q, Z0+h), (q-r, Z0+h+r), (p+r, Z0+h+r), (p, Z0+h)]
 
 
-def diamonds(u0, u1, z0, z1):
-    """Diamonds that fill a panel, never flatter than 45 degrees."""
-    rib = RIB*2**.5
-    n = max(1, int((u1-u0+rib)/MESH+.3))
-    pu = (u1-u0+rib)/n
-    m = int((z1-z0+rib)/pu)
-    if m < 1 or pu-rib < 7:
-        return []
-    pz = (z1-z0+rib)/m
-    a, c = (pu-rib)/2, (pu-rib)/2*pz/pu
-    centres = [(i+.5, j+.5) for i in range(n) for j in range(m)]+[(i, j) for i in range(1, n) for j in range(1, m)]
-    centres = [(u0-rib/2+i*pu, z0-rib/2+j*pz) for i, j in centres]
-    return [[(u-a, z), (u, z-c), (u+a, z), (u, z+c)] for u, z in centres]
+def frame(p, q, h, flat):
+    """The same opening, larger by FRAME all around."""
+    k = FRAME*(2**.5-1)
+    return tunnel(p-FRAME, q+FRAME, h+k, flat+2*k)
 
 
-def openings():
-    """Everything that is cut out to save material. Solid: the lowest band and the fit around the cradles."""
-    low, high, edge = Z0+BAND, TOP-7, OUT_W/2-9
-    front, back = (FRONT_Y+9, CROSS_Y-3), (CROSS_Y+4, REAR_Y-9)
-    window = Z0+d.PORT['height']+20
-    out = []
-    across = lambda shapes, x0, x1: out.extend(d.yz(s, x0, x1) for s in shapes)
-    along = lambda shapes, y0, y1: out.extend(d.xz(s, y0, y1) for s in shapes)
-    for side in (-1, 1):
-        x = sorted((side*(OUT_W/2-WALL-1), side*(OUT_W/2+1)))
-        across(diamonds(*back, low, high), *x)
-        across(diamonds(*front, low if side < 0 else window, high), *x)
-    along(diamonds(-edge, edge, max(LOW_TOP, Z0+45), high), FRONT_Y-1, FRONT_Y+WALL+1)
-    for x, w in zip(STARTS, CELLS):
-        x0, x1 = max(x+3, -edge), min(x+w-3, edge)
-        along(diamonds(x0, x1, low, high), REAR_Y-WALL-1, REAR_Y+1)
-        along(diamonds(x0, x1, LOW_TOP, WALL_TOP-5), CROSS_Y-DIVIDER, CROSS_Y+DIVIDER)
-    for x in STARTS[1:]:
-        across(diamonds(CROSS_Y+4, REAR_Y-WALL-3, low, WALL_TOP-5), x-DIVIDER-.5, x+.5)
-    return out
+CHANNEL = (-10, 10, 20, 6)                            # for the cable, between the cradles
+
+
+def bead(c):
+    """Section of the thicker upper edge of a divider."""
+    w, z = DIVIDER/2, WALL_TOP-3
+    return [(c-w, z-w), (c+w, z-w), (c+2*w, z), (c+2*w, WALL_TOP), (c-2*w, WALL_TOP), (c-2*w, z)]
+
+
+def room(z, top):
+    """Inside of the cup, narrower at the lower and upper edges, with 45 degree steps."""
+    wide, narrow = (INSIDE, OUT_D-2*WALL, 9-WALL), (INSIDE-2*LIP, OUT_D-2*WALL-2*LIP, 9-WALL-LIP)
+    low, high = Z0+LIP_H+LIP, TOP-LIP_H-LIP
+    layer = lambda size, z0, z1: d.block(0, MID_Y, z0, size[0], size[1], z1-z0, size[2])
+    step = lambda z, up: b.extrude(b.Pos(0, MID_Y, z)*b.RectangleRounded(*wide), amount=LIP, dir=(0, 0, up), taper=45)
+    s = layer(narrow, z, min(top, low-LIP))
+    if top > low:
+        s += step(low, -1)
+        s += layer(wide, low, high)
+        s += step(high, 1)
+        s += layer(narrow, high+LIP, top)
+    return s
 
 
 def walls():
     """Inside: the wall behind the power bank, the dividers and the low walls beside the cradles."""
     s = b.Pos(0, CROSS_Y, 0)*b.Box(OUT_W-1, DIVIDER, WALL_TOP, align=d.LOW)
+    s += d.yz(bead(CROSS_Y), .5-OUT_W/2, OUT_W/2-.5)
     for x in STARTS[1:]:
         s += b.Pos(x-DIVIDER/2, (CROSS_Y+REAR_Y-1)/2, 0)*b.Box(DIVIDER, REAR_Y-1-CROSS_Y, WALL_TOP, align=d.LOW)
+        s += d.xz(bead(x-DIVIDER/2), CROSS_Y, REAR_Y-1)
     for x0, x1 in ((-HOLE_W/2-LINER, -HOLE_W/2+1), (HOLE_W/2-1, SIDE_OUT)):
         s += b.Pos((x0+x1)/2, (FRONT_Y+1+CROSS_Y)/2, 0)*b.Box(x1-x0, CROSS_Y-FRONT_Y-1, LOW_TOP, align=d.LOW)
     return s
@@ -109,22 +105,21 @@ def walls():
 def pen_cup():
     s = d.block(0, MID_Y, Z0, OUT_W, OUT_D, HEIGHT, 9)
     s = b.fillet(s.edges().group_by(b.Axis.Z)[-1], .8)
-    inside = lambda z, h: d.block(0, MID_Y, z, INSIDE, OUT_D-2*WALL, h, 9-WALL)
-    s -= inside(Z0+BOTTOM, HEIGHT)-walls()
+    s -= room(Z0+BOTTOM, TOP+1)-walls()
+    s += d.xz(frame(*CHANNEL), FRONT_Y-1.2, FRONT_Y+.5) & b.Pos(0, 0, Z0)*b.Box(400, 400, 100, align=d.LOW)
     # The cradles and the power bank, and the bay without a floor: the base plate is under it.
-    s -= d.block(0, d.BANK_Y, Z0-1, HOLE_W, HOLE_D, HEIGHT+2, 4+FIT)
+    s -= d.block(0, d.BANK_Y, Z0-1, HOLE_W, HOLE_D, LOW_TOP-Z0+2, 4+FIT)
     s -= d.block(0, d.BANK_Y, Z0-1, HOLE_W+2*RELIEF, HOLE_D+2*RELIEF, 1+RELIEF_Z, 4+FIT)
-    s -= inside(Z0-1, BOTTOM+2) & b.Pos(SIDE_OUT+100, CROSS_Y-DIVIDER/2-100, 0)*b.Box(200, 200, 50)
-    # Way of the cable: Type-C opening, window for the hand, channel along the cowl to the arch.
-    h = d.PORT['height']+1
+    s -= room(Z0-1, Z0+BOTTOM+1) & b.Pos(SIDE_OUT+100, CROSS_Y-DIVIDER/2-100, 0)*b.Box(200, 200, 50)
+    # Way of the cable. Of the low wall on the right only the part behind a slope stays, for the fit.
     s -= d.yz(d.port(2.4+FIT), DOCK_W/2-.5, DOCK_W/2+RIM_OUT)
-    s -= d.yz(tunnel(FRONT_Y+WALL, d.BANK_Y+min(d.PORT['width'], d.BANK_D-3)/2+3, h, 4), DOCK_W/2-5, SIDE_OUT+.5)
-    half = min(12, d.BANK_Y-FRONT_Y-5)
-    s -= d.yz(tunnel(d.BANK_Y-half, d.BANK_Y+half, h, 4), OUT_W/2-WALL-1, OUT_W/2+1)
-    s -= d.xz(tunnel(-10, SIDE_OUT+14, 10, 20), FRONT_Y-1, FRONT_Y+WALL+.5)
+    y0, y, top = FRONT_Y+WALL, d.BANK_Y+min(d.PORT['width'], d.BANK_D-3)/2+3, LOW_TOP+1
+    z = min(Z0+d.PORT['height']+1, top-.1)
+    run = min(top-z, y-y0-6)                                      # 45 degrees or steeper, and 6 mm for the cable
+    s -= d.yz([(y0, Z0-1), (y, Z0-1), (y, z), (y-run, top), (y0, top)], DOCK_W/2-5, SIDE_OUT+.5)
+    s -= d.xz(tunnel(*CHANNEL), FRONT_Y-2, FRONT_Y+WALL+.5)
     if FOOT:
         s -= d.block(0, FOOT_Y, Z0-1, FOOT_W+.4, FOOT_D+.4, SINK+1.1, 4.2)
-    s = s-openings()
     s.color = '#d9a441'
     return s
 
@@ -141,9 +136,11 @@ def foot():
 def devices():
     """Power bank, its Type-C plug and a 4.2 mm cable to the plug room under the Kindle, for checks and pictures."""
     bank = b.Pos(0, d.BANK_Y, Z0+.01)*b.Box(d.BANK['width'], d.BANK['depth'], d.BANK['height'], align=d.LOW)
-    x, y, lane = d.BANK['width']/2, d.BANK_Y, d.COWL_Y+2.55
+    x, y = d.BANK['width']/2, d.BANK_Y
+    lane = (FRONT_Y+WALL+y-d.BANK['depth']/2)/2                   # between the front wall and the power bank
     plug = b.Pos(x+11, y, Z0+12)*b.Box(22, min(12.4, d.BANK_D-4), 6.5)
-    way = [(x+21, y, Z0+12), (x+26, y-3, Z0+10), (x+22, y-8, Z0+6), (x+19.5, y-11, Z0+4), (x+13, lane, Z0+3), (12, lane, Z0+3), (0, d.COWL_Y-8, Z0+3)]
+    way = [(x+21, y, Z0+12), (x+23, y-2, Z0+16), (x+19, lane+2, RIM-6), (x+10, lane, RIM+2.3), (11, lane, RIM+2.3),
+           (6, lane, RIM-4), (4, lane, Z0+10), (0, FRONT_Y-4, Z0+5), (0, d.COWL_Y-8, Z0+4)]
     cable = b.Pos(*way[0])*b.Sphere(2.1)
     for p, q in zip(way, way[1:]):
         p, q = b.Vector(*p), b.Vector(*q)
@@ -168,7 +165,7 @@ if __name__ == '__main__':
     lean = b.Pos(0, d.BACK_Y, d.SLOT_Z)*b.Rot(-d.K['tilt'], 0, 0)
     reader = lean*b.Box(d.K['width'], d.K['thickness'], d.K['height'], align=(b.Align.CENTER, b.Align.MAX, b.Align.MIN))
     print('gap', FIT, 'cells', [round(w, 1) for w in CELLS], 'deep', round(REAR_Y-WALL-CROSS_Y-DIVIDER/2, 1))
-    print('to the cowl', round(FRONT_Y-d.COWL_Y, 2), 'to the reader', round(cup.distance_to(reader), 1))
+    print('to the cowl', round(cup.bounding_box().min.Y-d.COWL_Y, 2), 'to the reader', round(cup.distance_to(reader), 1))
     print('limits', {n: [round(v, 1) for v in r] for n, r in LIMITS.items()})
     if FOOT:
         f = foot()

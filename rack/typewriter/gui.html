@@ -246,7 +246,7 @@ function warpRoller(geo,A,B){
   const a=[0,A.slotW/2,A.width/2],b=[0,B.slotW/2,B.width/2];
   return warp(geo,(x,y,z)=>[Math.sign(x)*along(Math.abs(x),a,b),y+B.roll-A.roll,z])}
 function warpCup(geo,A,B){
-  const X=D=>[0,D.bankW/2+8,D.cupW/2], Y=D=>[D.cupFront,D.bankD/2+6,D.cupBack], Z=D=>[0,D.grip-5,100];
+  const X=D=>[0,D.bankW/2+8,D.cupW/2], Y=D=>[D.cupFront,D.bankD/2+6,D.cupBack], Z=D=>[0,D.grip-5,Math.max(100,D.grip-D.floor+20)];
   return warp(geo,(x,y,z)=>[Math.sign(x)*along(Math.abs(x),X(A),X(B)),along(y,Y(A),Y(B)),along(z,Z(A),Z(B))])}
 const PARTS={v3:['reader','charger','roller'],v1:['body','roller'],cup:['body','roller','pen-cup']};
 let loading=0;
