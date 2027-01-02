@@ -4,7 +4,7 @@
 
 此版尚未試印。
 
-正式版是 v3：閱讀器座、充電座、滾筒三件，充電座可以往上抽出分開。v1 是閱讀器座與充電座一體成形的備選版本，外形幾乎相同。
+正式版是 v3：閱讀器座、充電座、滾筒三件，充電座可以往上抽出分開。v1 是閱讀器座與充電座一體成形的備選版本，外形幾乎相同，可以加裝[筆筒](#v1-的筆筒)。
 
 ![正面](front.png)
 ![充電座從閱讀器座往上抽出](v3.png)
@@ -21,6 +21,8 @@
 | [Kindle-typewriter-v3-charger.stl](Kindle-typewriter-v3-charger.stl) | 充電座，平放列印 |
 | [Kindle-typewriter-roller.stl](Kindle-typewriter-roller.stl) | 滾筒，平面朝下 |
 | [Kindle-typewriter-body.stl](Kindle-typewriter-body.stl) | 備選的 v1 一體式機身，用來代替閱讀器座與充電座，滾筒相同 |
+| [Kindle-typewriter-pen-cup.stl](Kindle-typewriter-pen-cup.stl) | v1 的筆筒，底面朝下，不適用 v3 |
+| [Kindle-typewriter-pen-cup-foot.stl](Kindle-typewriter-pen-cup-foot.stl) | 筆筒後腳墊 |
 
 層高 0.2 mm、兩圈外牆、填充 15%，不需支撐。滾筒對準滑軌左側 14 mm 處放下，再往右推到卡緊。
 
@@ -31,6 +33,8 @@
 | v3 閱讀器座 | 129 cm³（約 164 g） | 5 小時 27 分 |
 | v3 充電座 | 32 cm³（約 41 g） | 1 小時 36 分 |
 | 備選 v1 一體式 | 158 cm³（約 200 g） | 6 小時 46 分 |
+| v1 的筆筒 | 97 cm³（約 124 g） | 8 小時 56 分 |
+| 筆筒後腳墊 | 5 cm³（約 7 g） | 21 分 |
 
 用料與時間是 PrusaSlicer 以 MK4、0.4 mm 噴頭、PETG、0.20 mm SPEED 設定估算的，不含滾筒（約 10 cm³、33 分鐘）。
 
@@ -52,9 +56,23 @@
 | 只有閱讀器座與 Kindle，往後推 | 約 80 公克力 |
 | 只有充電座與電池，往前推 | 約 30 公克力 |
 
+## v1 的筆筒
+
+![電池與筆筒一起使用](pen-cup.png)
+![筆筒上視圖](pen-cup-top.png)
+![筆筒側面圖與剖面](pen-cup-side.png)
+
+筆筒從上方套在 v1 電池座外側，電池照常使用。預設 140.2 × 92.8 × 100 mm，左右與鍵盤切齊，後排 3 格比例 1:2:3，電池左邊另有一小格。外壁 1.8 mm、隔板 1.6 mm，開有菱形孔以節省用料，底部 18 mm 沒有開孔。電池座左右兩側的矮牆比電池座高 3 mm，用來定位。
+
+電池右邊沒有底，留給 Type-C 插頭與充電線。線從右側繞到電池座前方，沿著背殼走到中間的拱門，再接到 Kindle、手機或平板。請用直徑 4.5 mm 以內的線，先把線接好、排好，再套上筆筒；筆筒底部的通道是開放的，接著線也能拿起。
+
+- 每側間隙預設 0.2 mm，套合很緊。建議在切片軟體只留底部約 10 mm 先試印，套不進去就把 `[cup] gap` 加 0.05 到 0.1。
+- 筆筒超出底板後緣約 46 mm，後腳墊用膠水黏進底部凹槽，再貼兩片和支架相同厚度的腳墊。超出不到 24 mm 時不需要後腳墊，也不會輸出這個檔案。
+- 長、寬、間隙、格數與比例在 CAD 介面調整，或修改 `[cup]` 後執行 `cad run pen_cup.py`。電池太寬、旁邊放不下充電線時，不能加筆筒。
+
 ## CAD 介面
 
-雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，3D 圖會立即跟著改變大小。即時畫面是把現有模型變形的近似圖，精確模型約 25 秒後自動替換，這時才能下載 STL。畫面顯示的是 v3，按「下載 v3 STL（ZIP）」可取得目前尺寸的三個零件和兩個測試件，也可以分開下載。「一體式 v1（ZIP）」是備選版本。啟動後會在背景預先建好清單上的 10 台，建好後切換機型幾乎不用等。
+雙擊 `Start-CAD.cmd`，瀏覽器會開啟 http://127.0.0.1:8770/ 。從下拉選單選閱讀器會自動填入長寬厚，也可在表格自行調整，3D 圖會立即跟著改變大小。即時畫面是把現有模型變形的近似圖，精確模型約 25 秒後自動替換，這時才能下載 STL。上方可切換三種版本：v3 分離式、v1 一體式、v1 + 筆筒，按鈕會換成該版本的 ZIP 與各零件 STL。選「v1 + 筆筒」會多出筆筒的長、寬、間隙、格數與比例，拉「抬起」可以看筆筒套入的方式。Blender 渲染圖只有 v3。啟動後會在背景預先建好清單上的 10 台，建好後切換機型幾乎不用等。
 
 畫面預設只顯示支架，勾選「顯示閱讀器與電池」可以放上裝置，閱讀器螢幕會貼上本專案的行事曆介面（`screen.png`，示意圖）。介面改版後，先執行 `build_kindle_app.py`，再執行 `python screen.py` 重新擷取。已安裝 Blender 時，可按「Blender 渲染圖」把目前尺寸輸出成 PNG。
 
@@ -75,7 +93,7 @@
 
 ## Windows 程式
 
-Releases 的 Windows 程式是較早的 [cad-v1.0.0](https://github.com/panggihsieh/kindle/tree/cad-v1.0.0/rack/typewriter)，還沒有 Type-C 充電孔、楔形滑軌與 v3，不要和這裡的零件混用。
+cad-v1.1.0 起的 Windows 程式包含 v3、v1 與筆筒。較早的 cad-v1.0.0 沒有 Type-C 充電孔、楔形滑軌與 v3，不要和這裡的零件混用。
 
 不想安裝 Python 和 `cad`，可到 [Releases](https://github.com/panggihsieh/kindle/releases) 下載 `Kindle-Typewriter-CAD.zip`，解壓縮後執行 `Kindle-Typewriter-CAD.exe`，瀏覽器會開啟同一個介面。關閉黑色視窗就會結束。程式沒有數位簽章，Windows 可能會先跳出警告。建好的模型存在 `%LOCALAPPDATA%\Kindle-Typewriter-CAD`，刪除程式時可一併刪除。
 

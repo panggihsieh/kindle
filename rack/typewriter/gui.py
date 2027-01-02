@@ -39,6 +39,9 @@ FIELDS = {
     'bank.grip': ('電池凹槽深度', 15, 90),
     'print.expansion': ('膨脹係數', 0, 0.5),
 }
+# The pen cup for v1, see pen_cup.py. Its exact limits depend on the other sizes.
+CUP = {'width': ('筆筒長度', 80, 190), 'depth': ('筆筒寬度', 40, 130), 'gap': ('筆筒間隙', 0, 1)}
+CUP_FILES = {'pen-cup': 'Kindle-typewriter-pen-cup.stl', 'pen-cup-foot': 'Kindle-typewriter-pen-cup-foot.stl'}
 FILES = {'reader': 'Kindle-typewriter-v3-reader.stl', 'charger': 'Kindle-typewriter-v3-charger.stl',
          'roller': 'Kindle-typewriter-roller.stl', 'joint-test': 'Kindle-typewriter-v3-joint-test.stl',
          'fit-test': 'Kindle-typewriter-fit-test.stl', 'body': 'Kindle-typewriter-body.stl'}
@@ -47,6 +50,7 @@ ZIPS = {'v3': ('reader', 'charger', 'roller', 'joint-test', 'fit-test'),    # of
 APP = HERE/'app' if PACKED else HERE.parents[1]/'dist'/'meishan'   # built by build_kindle_app.py
 SCRIPTS = ('three.module.min.js', 'OrbitControls.js', 'STLLoader.js', 'RoundedBoxGeometry.js')
 KEEP = 40                                    # built sizes kept on disk
+KEEP_CUPS = 20                               # and pen cups of each size
 SLOTS = threading.Semaphore(3)               # models built at the same time
 LOCKS = {}                                   # one lock per size
 
@@ -66,6 +70,20 @@ def check(values):
             raise ValueError(f'{label}要在 {low} 到 {high} mm 之間')
         out[n] = round(float(v), 2)
     return out
+
+
+def check_cup(values):
+    if not isinstance(values, dict) or set(values) != {*CUP, 'cells'}:
+        raise ValueError('筆筒數值不完整')
+    out = {}
+    for n, (label, low, high) in CUP.items():
+        v = values[n]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not low <= v <= high:
+            raise ValueError(f'{label}要在 {low} 到 {high} mm 之間')
+        out[n] = round(float(v), 2)
+    if not isinstance(values['cells'], str) or not re.fullmatch(r'\d{1,3}(\.\d{1,2})?(:\d{1,3}(\.\d{1,2})?){0,3}', values['cells'], re.ASCII):
+        raise ValueError('分格比例要填 1 到 4 個數字，用冒號隔開，例如 1:2:3')
+    return dict(out, cells=values['cells'])
 
 
 def folder(values):
@@ -88,9 +106,9 @@ def warnings(d):
     return out
 
 
-def ready(out):
+def ready(out, *more):
     """False when the design or its other settings changed after this copy was made."""
-    newest = max((HERE/f).stat().st_mtime for f in ('dock.py', 'params.toml'))
+    newest = max((HERE/f).stat().st_mtime for f in ('dock.py', 'params.toml', *more))
     done = out/'done'
     return done.exists() and done.stat().st_mtime >= newest
 
@@ -106,14 +124,30 @@ def build(values):
     return dict(id=out.name, layout=d, warnings=warnings(d))
 
 
-def run(values, out):
+def build_cup(values, cup):
+    """The pen cup for one dock, in a folder of its own inside that of the dock."""
+    build(values)
+    out = folder(values)/'cup'/'_'.join(f'{v:g}' if n != 'cells' else v.replace(':', '-') for n, v in cup.items())
+    with LOCKS.setdefault(f'{out.parent.parent.name}/{out.name}', threading.Lock()):
+        if not ready(out, 'pen_cup.py'):
+            with SLOTS:
+                for n in CUP_FILES.values():
+                    (out/n).unlink(missing_ok=True)
+                run(dict(values, **{f'cup.{n}': v for n, v in cup.items()}), out, 'pen_cup')
+            old = sorted(out.parent.glob('*/done'), key=lambda p: p.stat().st_mtime)
+            for p in old[:-KEEP_CUPS]:
+                shutil.rmtree(p.parent, ignore_errors=True)
+    return dict(id=out.name, foot=(out/CUP_FILES['pen-cup-foot']).exists())
+
+
+def run(values, out, script='dock'):
     if PACKED:
-        command = [sys.executable, '--dock']
+        command = [sys.executable, '--'+script]
     else:
         cad = shutil.which('cad') or shutil.which('cad', path=str(Path.home()/'.local/bin'))
         if not cad:
             raise RuntimeError('找不到 cad 指令')
-        command = [cad, 'run', 'dock.py']
+        command = [cad, 'run', script+'.py']
     out.mkdir(parents=True, exist_ok=True)
     (out/'done').unlink(missing_ok=True)
     env = dict(os.environ, DOCK_SET=json.dumps(values), DOCK_OUT=str(out), PYTHONIOENCODING='utf-8')
@@ -265,6 +299,9 @@ class Handler(BaseHTTPRequestHandler):
             now = defaults()
             return self.reply(200, [dict(name=n, label=f[0], min=f[1], max=f[2], value=now[n])
                                     for n, f in FIELDS.items()])
+        if path == '/api/cup':
+            p = tomllib.loads((HERE/'params.toml').read_text(encoding='utf-8'))['cup']
+            return self.reply(200, {n: p[n] for n in (*CUP, 'cells')})
         if path.startswith('/three/') and path[7:] in SCRIPTS:
             return self.reply(200, (HERE/'three'/path[7:]).read_bytes(), 'text/javascript; charset=utf-8')
         if path == '/app/':
@@ -281,6 +318,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (HERE/'devices.json').read_bytes())
         parts = path.strip('/').split('/')
         ready = BUILD.exists() and {p.name for p in BUILD.iterdir() if (p/'done').exists()}
+        if len(parts) == 5 and parts[0] == 'files' and parts[2] == 'cup' and ready and parts[1] in ready:
+            return self.cup(BUILD/parts[1], parts[3], parts[4])
         if len(parts) == 3 and parts[0] == 'files' and ready and parts[1] in ready:
             out = BUILD/parts[1]
             if parts[2] in FILES:
@@ -292,12 +331,23 @@ class Handler(BaseHTTPRequestHandler):
                 except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
                     return self.reply(500, {'error': str(e)})
             if parts[2] in ZIPS:
-                data = io.BytesIO()
-                with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as z:
-                    for n in ZIPS[parts[2]]:
-                        z.write(out/FILES[n], FILES[n])
-                    z.write(HERE/'ATTRIBUTION.txt', 'ATTRIBUTION.txt')
-                return self.reply(200, data.getvalue(), 'application/zip', f'Kindle-typewriter-{parts[2]}-{out.name}.zip')
+                return self.pack([out/FILES[n] for n in ZIPS[parts[2]]], f'Kindle-typewriter-{parts[2]}-{out.name}.zip')
+        self.reply(404, {'error': 'not found'})
+
+    def pack(self, files, name):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as z:
+            for f in (*files, HERE/'ATTRIBUTION.txt'):
+                z.write(f, f.name)
+        self.reply(200, data.getvalue(), 'application/zip', name)
+
+    def cup(self, dock, size, what):
+        out = next((p.parent for p in dock.glob('cup/*/done') if p.parent.name == size), None)
+        if out and what == 'zip':
+            files = [dock/FILES[n] for n in ZIPS['v1']]+[out/n for n in CUP_FILES.values() if (out/n).exists()]
+            return self.pack(files, f'Kindle-typewriter-v1-pen-cup-{dock.name}-{size}.zip')
+        if out and what in CUP_FILES and (out/CUP_FILES[what]).exists():
+            return self.reply(200, (out/CUP_FILES[what]).read_bytes(), 'model/stl', CUP_FILES[what])
         self.reply(404, {'error': 'not found'})
 
     def radio(self, number):
@@ -321,15 +371,21 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(502, {'error': 'station not available'})
 
     def do_POST(self):
-        if not self.local() or self.path != '/api/build':
+        if not self.local() or self.path not in ('/api/build', '/api/cup'):
             return self.reply(403, {'error': 'forbidden'})
         try:
             size = int(self.headers.get('Content-Length', 0))
-            values = check(json.loads(self.rfile.read(min(size, 4096))))
+            sent = json.loads(self.rfile.read(min(size, 4096)))
+            if self.path == '/api/cup':
+                if not isinstance(sent, dict) or set(sent) != {'dock', 'cup'}:
+                    raise ValueError('數值不完整')
+                job = build_cup, check(sent['dock']), check_cup(sent['cup'])
+            else:
+                job = build, check(sent)
         except ValueError as e:
             return self.reply(400, {'error': str(e)})
         try:
-            self.reply(200, build(values))
+            self.reply(200, job[0](*job[1:]))
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
             self.reply(500, {'error': str(e)})
 
@@ -340,9 +396,11 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == '__main__':
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8', errors='replace')
-    if '--dock' in sys.argv:                 # the packaged program builds one size
-        runpy.run_path(str(HERE/'dock.py'), run_name='__main__')
-        sys.exit()
+    for script in ('dock', 'pen_cup'):       # the packaged program builds one size
+        if '--'+script in sys.argv:
+            sys.path.insert(0, str(HERE))    # pen_cup.py imports dock.py
+            runpy.run_path(str(HERE/f'{script}.py'), run_name='__main__')
+            sys.exit()
     url = f'http://127.0.0.1:{PORT}/'
     with socket.socket() as s:               # Windows lets two servers share a port
         s.settimeout(1)

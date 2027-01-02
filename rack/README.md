@@ -2,7 +2,7 @@
 
 ## 打字機版（可調尺寸）
 
-正式版 v3 有閱讀器座、充電座、滾筒三件，充電座可以往上抽出分開，也有一體成形的備選版本。另有可調裝置厚度、凹槽深度與膨脹係數及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
+正式版 v3 有閱讀器座、充電座、滾筒三件，充電座可以往上抽出分開，也有一體成形的備選版本 v1，可以加裝筆筒。另有可調裝置厚度、凹槽深度與膨脹係數及下載 STL 的 CAD 介面。見 [typewriter](typewriter/README.md)。
 
 ![打字機支架](typewriter/front.png)
 

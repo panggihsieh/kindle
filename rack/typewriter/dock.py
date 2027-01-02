@@ -26,7 +26,7 @@ except ImportError:                          # the packaged program has no cad c
 P = tomllib.loads((Path(__file__).parent/'params.toml').read_text(encoding='utf-8'))
 for name, value in json.loads(os.environ.get('DOCK_SET', '{}')).items():   # used by gui.py
     part, field = name.split('.')
-    P[part][field] = float(value)
+    P[part][field] = value if isinstance(value, str) else float(value)
 OUT = Path(os.environ.get('DOCK_OUT', '.'))
 K, BANK, CABLE = P['kindle'], P['bank'], P['cable']
 PORT, JOINT = P['port'], P['joint']

@@ -11,7 +11,7 @@ import PyInstaller.__main__
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1]/'dist'/'typewriter-cad'
 NAME = 'Kindle-Typewriter-CAD'
-DATA = ['dock.py', 'params.toml', 'gui.html', 'devices.json', 'screen.png', 'render.py', 'player.js', 'ATTRIBUTION.txt', 'three']
+DATA = ['dock.py', 'pen_cup.py', 'params.toml', 'gui.html', 'devices.json', 'screen.png', 'render.py', 'player.js', 'ATTRIBUTION.txt', 'three']
 
 args = [str(HERE/'gui.py'), '--name', NAME, '--onedir', '--console', '--noconfirm',
         '--distpath', str(OUT), '--workpath', str(OUT/'work'), '--specpath', str(OUT/'work')]

@@ -7,8 +7,8 @@ URL = 'http://127.0.0.1:8770'
 SIZE = {'kindle.screen_bottom': 26.5, 'kindle.home_button': 0, 'kindle.height': 180, 'bank.height': 130, 'kindle.width': 124, 'bank.width': 60, 'kindle.thickness': 11.2, 'kindle.slot_depth': 6.5, 'bank.depth': 22.4, 'bank.grip': 50, 'print.expansion': 0.2}
 
 
-def post(values, **headers):
-    r = urllib.request.Request(URL+'/api/build', json.dumps(values).encode(), headers)
+def post(values, path='/api/build', **headers):
+    r = urllib.request.Request(URL+path, json.dumps(values).encode(), headers)
     try:
         with urllib.request.urlopen(r, timeout=200) as a:
             return a.status, json.load(a)
@@ -60,6 +60,31 @@ class Gui(unittest.TestCase):
             y[name] = [f[i] for f in struct.iter_unpack('<12fH', raw[84:]) for i in (4, 7, 10)]
         # The rails of the charger reach 5 mm into the reader. Gap: 0.1 + 2 x 0.2 mm expansion.
         self.assertAlmostEqual(max(y['reader'])-min(y['charger']), 5, 1)
+
+    def test_pen_cup(self):
+        with urllib.request.urlopen(URL+'/api/cup') as a:
+            usual = json.load(a)
+        self.assertEqual(set(usual), {'width', 'depth', 'gap', 'cells'})
+        cup = dict(width=141, depth=70.5, gap=.3, cells='2:1')
+        code, d = post(dict(dock=SIZE, cup=cup), '/api/cup')
+        self.assertEqual(code, 200, d)
+        self.assertFalse(d['foot'])
+        dock = gui.folder(gui.check(SIZE)).name
+        with urllib.request.urlopen(f'{URL}/files/{dock}/cup/{d["id"]}/zip') as a:
+            z = zipfile.ZipFile(io.BytesIO(a.read()))
+        self.assertEqual(z.namelist(), [gui.FILES[n] for n in gui.ZIPS['v1']]+[gui.CUP_FILES['pen-cup'], 'ATTRIBUTION.txt'])
+        v = {f[i:i+3] for f in struct.iter_unpack('<12fH', z.read(gui.CUP_FILES['pen-cup'])[84:]) for i in (3, 6, 9)}
+        for axis, size in enumerate((141, 70.5, 100)):
+            self.assertAlmostEqual(max(p[axis] for p in v)-min(p[axis] for p in v), size, 2)
+        # Opening around the cradles, above the wider mouth: battery + its clearances + 8 mm of cradle walls + the gap.
+        left = max(x for x, y, z in v if x < 0 and abs(y) < 12.5 and abs(z-.6) < .01)
+        self.assertAlmostEqual(-left, (60+2*(.5+.2)+8)/2+.3, 1)
+        for bad in ({}, dict(cup, cells='1:2:3:4:5'), dict(cup, cells='../x'), dict(cup, width=300), dict(cup, gap='0')):
+            self.assertEqual(post(dict(dock=SIZE, cup=bad), '/api/cup')[0], 400, bad)
+        self.assertEqual(post(dict(dock=SIZE, cup=dict(cup, cells='1:1:20')), '/api/cup')[0], 500)      # a cell too narrow
+        for path in (f'/files/{dock}/cup/../body', f'/files/{dock}/cup/{d["id"]}/pen-cup-foot', f'/files/{dock}/cup/x/zip'):
+            with self.assertRaises(urllib.error.HTTPError, msg=path):
+                urllib.request.urlopen(URL+path)
 
     def test_device_list_matches_the_readme(self):
         with urllib.request.urlopen(URL+'/api/devices') as a:
