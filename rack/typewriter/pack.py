@@ -1,6 +1,8 @@
 """Package the CAD page as a Windows program, in dist/typewriter-cad (git-ignored).
 
 Needs an environment with: pip install build123d pyinstaller
+build123d 0.14.0 stops on computers that have a font without a name. In _get_font_faces of its
+text.py, add before the line with Font_SystemFont(...):  if not font_name: return fonts
 """
 import importlib.metadata
 import shutil
