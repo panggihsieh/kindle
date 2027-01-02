@@ -130,6 +130,12 @@ scenario() {{ :
         self.assertEqual(self.names(events), ['player play', 'wifi 0', 'wifi 1', 'player play'])
         self.assertTrue(1000 + 91 * 60 <= events[3][0] <= 1000 + 91 * 60 + 5, events)
 
+    def test_station_chosen_outside_work_hours_wakes_it(self):
+        events = self.simulate('start 1900', {
+            1010: 'press play,3,55,10,work', 1020: 'page_fetched=2', 1100: 'press play,4,55,11,work,now'}, 1400)
+        self.assertEqual(self.names(events), ['wifi 0', 'wifi 1', 'player play'])
+        self.assertLessEqual(events[2][0], 1112)
+
     def test_no_early_connection_on_weekends(self):
         events = self.simulate('start 0700; day=6', {
             1010: 'press play,3,55,10,work', 1020: 'page_fetched=2',

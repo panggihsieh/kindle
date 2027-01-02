@@ -11,7 +11,7 @@ bash = str(git_bash) if git_bash.is_file() else shutil.which('bash')
 SETUP = r"""
 set -u
 total=20 station=0 stamp=0 want=stop level=0 volume=55 DUMP=ok engine="" running=no
-SPEAKER=/dev/null timer="" until="" worked="" checked="" resume="" reported="" alarms="" ringing="" sound="" fails=0
+SPEAKER=/dev/null timer="" until="" worked="" manual="" checked="" resume="" reported="" alarms="" ringing="" sound="" fails=0
 log() { :; }
 log_memory() { :; }
 stop_player() { running=no; }
@@ -62,6 +62,31 @@ at 6 0900; check_timer;               is "waiting wait no" $LINENO
 at 1 0800; check_timer;               is "connecting play yes" $LINENO
 at 1 1200; check_timer; handle stop,3,55,11; is "stopped stop no" $LINENO
 at 1 1330; check_timer;               is "stopped stop no" $LINENO
+""")
+
+    def test_station_chosen_by_hand_plays_outside_work_hours(self):
+        self.run_script(r"""
+at 1 1900; handle play,3,55,10,work;  is "waiting wait no" $LINENO
+handle play,4,55,11,work,now;         is "connecting play yes" $LINENO
+report playing
+at 1 1901; check_timer;               is "playing play yes" $LINENO
+# Volume, another station, a failed station and an alarm keep it playing.
+handle play,4,40,11,work; check_timer; is "playing play yes" $LINENO
+handle play,5,40,12,work;             is "connecting play yes" $LINENO
+go_idle; report failed
+handle play,6,40,13,work;             is "connecting play yes" $LINENO
+resume=1; ring birds 60 alarm; end_ring; is "connecting play yes" $LINENO
+# Once work hours begin, their end counts again.
+at 2 0800; check_timer;               is "connecting play yes" $LINENO
+at 2 1200; check_timer;               is "waiting wait no" $LINENO
+# The same when chosen in the last minute of work hours.
+at 2 1659; handle play,3,55,14,work,now; is "connecting play yes" $LINENO
+at 2 1700; check_timer;               is "waiting wait no" $LINENO
+# After a stop, the play button waits; so does setting the timer while playing.
+handle play,3,55,15,work,now; handle stop,3,55,16
+handle play,3,55,17,work;             is "waiting wait no" $LINENO
+handle play,3,55,18;                  is "connecting play yes" $LINENO
+handle play,3,55,18,work; check_timer; is "waiting wait no" $LINENO
 """)
 
     def test_alarm_does_not_end_the_wait(self):

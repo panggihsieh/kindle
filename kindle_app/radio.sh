@@ -62,6 +62,7 @@ want="stop" station=0 volume=55 stamp=0          # want: stop, play, wait (for w
 sound="" ringing="" level=0 resume="" alarms=""  # level: volume of the current sound
 source_pid="" player_pid="" ticks=0 fails=0 heard="" reported="" DUMP="" frozen=""
 title="" timer="" until="" worked=""              # until: uptime at which the timer ends
+manual=""                                         # 1: chosen by hand outside work hours
 active="" fallback=""                             # active: the Rust player is in use now
 up=0 wifi_off="" net_wait=0 pending=""            # see "Wi-Fi sleep"
 
@@ -320,11 +321,15 @@ go_idle()
 
 play_station()
 {
-	if [ "${timer}" = "work" ] && ! work_time ; then
-		go_idle
-		want="wait"
-		report waiting
-		return
+	if [ "${timer}" = "work" ] ; then
+		if work_time ; then
+			manual=""
+		elif [ -z "${manual}" ] ; then
+			go_idle
+			want="wait"
+			report waiting
+			return
+		fi
 	fi
 	want="play" fails=0 resume="" reconnect=0 fallback="" title=""
 	# A zero hardware gain can leave the codec silent after restoring volume.
@@ -389,6 +394,7 @@ set_timer()
 	read -r up rest < "${UPTIME}"
 	up="${up%%.*}"
 	[ "$1" != "${timer}" ] || [ -z "${until}" ] || [ "${up}" -ge "${until}" ] || return 0
+	[ "$1" = "${timer}" ] || manual=""
 	timer="$1" until="" worked=""
 	case "$1" in [1-4]) until=$((up + $1 * 3600)) ;; esac
 }
@@ -402,9 +408,11 @@ check_timer()
 			[ "${checked}" != "${worked}" ] || return
 			worked="${checked}"
 			if work_time ; then
+				# From here on the end of work hours counts again.
+				manual=""
 				[ "${want}" = "wait" ] || return
 			else
-				[ "${want}" = "play" ] || return
+				[ "${want}" = "play" ] && [ -z "${manual}" ] || return
 			fi
 			log "timer: work hours changed"
 			play_station ;;
@@ -610,10 +618,11 @@ handle()
 			# Another station, chosen by hand or after a failure, keeps the time left.
 			case "${want},${resume},${reported%%,*}" in
 				play,*|ring,1,*|stop,,failed) ;;
-				*) until="" ;;
+				*) until="" manual="" ;;
 			esac
 			station="$2" volume="$3" stamp="$4"
 			set_timer "${5:-}"
+			[ "${6:-}" != "now" ] || manual=1
 			play_station ;;
 		stop)
 			station="$2" stamp="$4"

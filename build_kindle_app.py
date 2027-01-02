@@ -65,10 +65,11 @@ idx=savedStation?names.indexOf(savedStation):[10].indexOf(idx);
 if(idx<0||idx>=names.length)idx=0;
 if(!savedStation)put('stationName',names[idx]);
 // Limits for listening, see radio.sh: work hours, or 1 to 4 hours and then stop.
-var timer=get('timer',''),timers=['work','1','2','3','4'];
+// direct: a station picked from the list plays now, also outside work hours; ▶ waits for them.
+var direct=false,timer=get('timer',''),timers=['work','1','2','3','4'];
 function setTimer(i){
 var waiting=mode==='play'&&audio&&audio.stamp===sent&&audio.state==='waiting';
-timer=timer===timers[i]?'':timers[i];put('timer',timer);
+timer=timer===timers[i]?'':timers[i];put('timer',timer);direct=false;
 // Leaving work hours outside of them stops the radio; a setting must not start the sound.
 if(waiting){playing=false;send('stop')}
 else{if(playing&&mode==='play'){polls=0;put('radio',order('play',vol))}radio()}}
@@ -144,8 +145,8 @@ return false}
 function send(a,v,continuing){
 if(!continuing)attempted={};
 sent=Math.max(+new Date(),sent+1);polls=0;mode=a==='stop'?'':a;put('radio',order(a,v===undefined?vol:v));radio()}
-function order(a,v){return a+','+idx+','+v+','+sent+(a==='play'&&timer?','+timer:'')}
-function toggle(){playing=!playing;send(playing?'play':'stop')}
+function order(a,v){return a+','+idx+','+v+','+sent+(a==='play'&&timer?','+timer+(direct&&timer==='work'?',now':''):'')}
+function toggle(){playing=!playing;direct=false;send(playing?'play':'stop')}
 var previewVoice=null;
 function testSound(){
 playing=false;
@@ -196,7 +197,7 @@ function volume(n){adjustVolume(n);
 // Same stamp as the running station: radio.sh then only changes the volume.
 if(playing){clearTimeout(volTimer);volTimer=setTimeout(function(){if(playing)put('radio',order('play',vol))},300)}}
 function change(n){idx=plays.step(names,idx,n);put('stationName',names[idx]);if(playing)send('play');else radio()}
-function choose(i){idx=i;put('stationName',names[idx]);playing=true;send('play');home()}
+function choose(i){idx=i;put('stationName',names[idx]);playing=true;direct=true;send('play');home()}
 function readRadio(first){
 var s=document.createElement('script');
 s.onload=s.onerror=function(){
@@ -207,7 +208,8 @@ if(mode==='play'&&playing&&audio&&audio.stamp===sent&&audio.idx===idx){
  if(audio.state==='failed'&&nextFavorite())return
 }
 if(mode&&audio&&audio.stamp===sent&&audio.idx===idx&&/stopped|failed/.test(audio.state)){playing=false;if(audio.state==='stopped')mode=''}
-if(mode+radioText()+program()!==readRadio.shown)radio()};
+// The radio wakes Wi-Fi, so a new state is also the time to renew its icon.
+if(mode+radioText()+program()!==readRadio.shown){radio();readWifi()}};
 s.src='radio.js?'+(+new Date());document.body.appendChild(s)}
 function pollRadio(){
 if(!mode||(audio&&audio.stamp===sent&&audio.state==='failed'))return;
@@ -567,7 +569,7 @@ def main():
     html = swap(html, '#clock{padding:10px 0;', '#clock{padding:5px 0;')
     html = swap(html, '#clock #date{font-size:21px;', '#clock #date{font-size:28px;')
     html = swap(html, '#clock #date b{display:block;font-size:42px;', '#clock #date b{display:block;font-size:48px;')
-    html = swap(html, 'v.0.2.0', 'v.0.5.10')
+    html = swap(html, 'v.0.2.0', 'v.0.5.11')
     html = swap(html, 'function readBattery(){', """
 function wifiStatus(n,t,asleep){
  if(Math.abs(+new Date()/1000-t)>120)n=-1,asleep=0;

@@ -18,7 +18,7 @@ function prepare(store=new Map()){
   vm.runInContext(html.slice(begin,end),context)
   Object.assign(context,{
     names:['A','B','C','D'],group:[0,1,0,1],groups:['G1','G2'],regions:['','','',''],
-    page:text=>context.menu=text,radio:()=>{}
+    page:text=>context.menu=text,radio:()=>{},readWifi:()=>{}
   })
   return context
 }
@@ -152,6 +152,37 @@ test('the timer goes with every play command, and leaving work hours never start
   assert.match(stored.radio,/^stop,0,55,\d+$/)
   assert.equal(a.playing,false)
   assert.equal(stored.timer,'1')
+})
+
+test('a station from the list plays outside work hours, the play button waits',()=>{
+  const a=prepare(), stored={}
+  a.put=(key,value)=>{stored[key]=value};a.home=()=>{}
+  a.setTimer(0)
+  a.toggle()
+  assert.match(stored.radio,/^play,0,55,\d+,work$/)
+  a.choose(2)
+  assert.match(stored.radio,/^play,2,55,\d+,work,now$/)
+  a.change(1)
+  assert.match(stored.radio,/,work,now$/)
+  a.toggle();a.toggle()
+  assert.match(stored.radio,/^play,\d,55,\d+,work$/)
+  a.choose(1);a.setTimer(1)
+  assert.match(stored.radio,/^play,1,55,\d+,1$/)
+  a.setTimer(0)
+  assert.match(stored.radio,/,work$/)
+})
+
+test('the Wi-Fi icon is renewed when a waiting radio starts by itself',()=>{
+  const a=prepare()
+  let reads=0
+  a.readWifi=()=>reads++
+  a.workStart=()=>'08:00'
+  a.radio=()=>{a.readRadio.shown=a.mode+a.radioText()+a.program()}
+  a.playing=true;a.send('play')
+  for(const [state,expected] of [['waiting',1],['waiting',1],['connecting',2],['playing',3],['playing',3]]){
+    a.radioStatus(state,0,a.sent);a.readRadio(false)
+    assert.equal(reads,expected,state)
+  }
 })
 
 test('show when the next work hours begin',()=>{
